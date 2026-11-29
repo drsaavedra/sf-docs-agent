@@ -1,11 +1,12 @@
 {
   "https://developer.salesforce.com/docs/llms.txt": {
     "status": 200,
-    "chars": 16881,
+    "chars": 16965,
     "kinds": "",
     "saved": true,
     "indexes": [
       "/docs/llms-agentforce-conversation-client.txt",
+      "/docs/llms-agentforce-coworker.txt",
       "/docs/llms-agentforce-operations.txt",
       "/docs/llms-agentforce-partners.txt",
       "/docs/llms-analytics.txt",
@@ -133,7 +134,7 @@
   },
   "https://developer.salesforce.com/docs/llms-platform-obj-meta-tool.txt": {
     "status": 200,
-    "chars": 399558,
+    "chars": 442659,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -147,7 +148,7 @@
   },
   "https://developer.salesforce.com/docs/llms-platform-apex.txt": {
     "status": 200,
-    "chars": 450205,
+    "chars": 452265,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -182,6 +183,12 @@
     "kinds": "",
     "saved": true
   },
+  "https://architect.salesforce.com/diagrams": {
+    "status": 200,
+    "chars": 9644,
+    "kinds": "",
+    "saved": true
+  },
   "https://help.salesforce.com/apex/Help_SiteMapIndexExternal?producttype=ai": {
     "status": 200,
     "chars": 3137,
@@ -191,7 +198,7 @@
   },
   "https://help.salesforce.com/apex/Help_SiteMapExternal?page=1&producttype=ai": {
     "status": 200,
-    "chars": 287358,
+    "chars": 297978,
     "kinds": "",
     "saved": true
   },
@@ -236,7 +243,7 @@
   },
   "https://developer.salesforce.com/docs/atlas.en-us.chatterapi.meta/chatterapi/connect_resources_files_information.htm": {
     "status": 200,
-    "chars": 6020,
+    "chars": 6223,
     "kinds": "div.body",
     "saved": true
   },
@@ -272,7 +279,7 @@
     "chars": 2876,
     "kinds": "div.container:has(.article-content)",
     "saved": true,
-    "links": 10
+    "links": 8
   },
   "https://help.salesforce.com/s/articleView?id=sf.ev_relay_intro.htm&type=5": {
     "status": 200,
@@ -293,6 +300,19 @@
     "chars": 4800,
     "kinds": ".post.entry",
     "saved": true
+  },
+  "https://admin.salesforce.com/automation": {
+    "status": 200,
+    "chars": 3143,
+    "kinds": "article",
+    "saved": true
+  },
+  "https://developer.salesforce.com/docs/atlas.en-us.integration_patterns_and_practices.meta/integration_patterns_and_practices/integ_pat_intro_overview.htm": {
+    "status": 200,
+    "chars": 152098,
+    "kinds": "twin redirected redirected",
+    "saved": false,
+    "to": "https://architect.salesforce.com/docs/architect/fundamentals/guide/integration-patterns"
   },
   "https://www.lightningdesignsystem.com/": {
     "status": 200,
@@ -319,6 +339,19 @@
     "kinds": "main",
     "saved": true
   },
+  "https://developer.salesforce.com/docs/platform/lightning-component-reference/guide/lightning-button.html?type=Specification": {
+    "status": 200,
+    "chars": 14675,
+    "kinds": "specification",
+    "saved": true
+  },
+  "https://architect.salesforce.com/well-architected/trusted/secure": {
+    "status": 200,
+    "chars": 15493,
+    "kinds": "twin redirected redirected",
+    "saved": false,
+    "to": "https://architect.salesforce.com/"
+  },
   "https://developer.salesforce.com/docs/llms-agentforce-conversation-client.txt": {
     "status": 200,
     "chars": 2029,
@@ -326,6 +359,15 @@
     "saved": true,
     "guides": [
       "/docs/platform/accsdk/guide"
+    ]
+  },
+  "https://developer.salesforce.com/docs/llms-agentforce-coworker.txt": {
+    "status": 200,
+    "chars": 5524,
+    "kinds": "",
+    "saved": true,
+    "guides": [
+      "/docs/data/agentforce-coworker/guide"
     ]
   },
   "https://developer.salesforce.com/docs/llms-agentforce-operations.txt": {
@@ -475,11 +517,10 @@
   },
   "https://developer.salesforce.com/docs/llms-data-cloud.txt": {
     "status": 200,
-    "chars": 631468,
+    "chars": 626125,
     "kinds": "",
     "saved": true,
     "guides": [
-      "/docs/data/agentforce-coworker/guide",
       "/docs/data/agentic-memory-context/guide",
       "/docs/data/agentic-memory-context/references",
       "/docs/data/connectapi/guide",
@@ -516,7 +557,7 @@
   },
   "https://developer.salesforce.com/docs/llms-einstein-personalization.txt": {
     "status": 200,
-    "chars": 8887,
+    "chars": 9081,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -544,7 +585,7 @@
   },
   "https://developer.salesforce.com/docs/llms-genai.txt": {
     "status": 200,
-    "chars": 48728,
+    "chars": 48955,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -594,7 +635,7 @@
   },
   "https://developer.salesforce.com/docs/llms-industries-core.txt": {
     "status": 200,
-    "chars": 134082,
+    "chars": 134099,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -606,7 +647,7 @@
   },
   "https://developer.salesforce.com/docs/llms-industries-fsc-ins.txt": {
     "status": 200,
-    "chars": 287599,
+    "chars": 284832,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -654,12 +695,11 @@
   },
   "https://developer.salesforce.com/docs/llms-industries.txt": {
     "status": 200,
-    "chars": 604330,
+    "chars": 600713,
     "kinds": "",
     "saved": true,
     "guides": [
       "/docs/industries/advanced-orders-for-telesales/guide",
-      "/docs/industries/advanced-orders-for-telesales/references",
       "/docs/industries/asl-dev-guide/guide",
       "/docs/industries/cme-dev/guide",
       "/docs/industries/cme/guide",
@@ -673,7 +713,6 @@
       "/docs/industries/nonprofit-cloud/guide",
       "/docs/industries/order-management/guide",
       "/docs/industries/penny-perfect-pricing/guide",
-      "/docs/industries/penny-perfect-pricing/references",
       "/docs/industries/public-sector-dev/guide"
     ]
   },
@@ -733,7 +772,7 @@
   },
   "https://developer.salesforce.com/docs/llms-marketing-cloud.txt": {
     "status": 200,
-    "chars": 310228,
+    "chars": 310232,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -774,7 +813,7 @@
   },
   "https://developer.salesforce.com/docs/llms-multi-framework.txt": {
     "status": 200,
-    "chars": 7161,
+    "chars": 7153,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -803,7 +842,7 @@
   },
   "https://developer.salesforce.com/docs/llms-personalization.txt": {
     "status": 200,
-    "chars": 86743,
+    "chars": 91423,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -933,37 +972,5 @@
       "/docs/service/wem-cookbook-dev-guide/guide",
       "/docs/service/workdotcom-dev/guide"
     ]
-  },
-  "https://developer.salesforce.com/docs/platform/lightning-component-reference/guide/lightning-button.html?type=Specification": {
-    "status": 200,
-    "chars": 14675,
-    "kinds": "specification",
-    "saved": true
-  },
-  "https://admin.salesforce.com/automation": {
-    "status": 200,
-    "chars": 3143,
-    "kinds": "article",
-    "saved": true
-  },
-  "https://architect.salesforce.com/diagrams": {
-    "status": 200,
-    "chars": 9644,
-    "kinds": "",
-    "saved": true
-  },
-  "https://architect.salesforce.com/well-architected/trusted/secure": {
-    "status": 200,
-    "chars": 15493,
-    "kinds": "twin redirected redirected",
-    "saved": false,
-    "to": "https://architect.salesforce.com/"
-  },
-  "https://developer.salesforce.com/docs/atlas.en-us.integration_patterns_and_practices.meta/integration_patterns_and_practices/integ_pat_intro_overview.htm": {
-    "status": 200,
-    "chars": 152098,
-    "kinds": "twin redirected redirected",
-    "saved": false,
-    "to": "https://architect.salesforce.com/docs/architect/fundamentals/guide/integration-patterns"
   }
 }
