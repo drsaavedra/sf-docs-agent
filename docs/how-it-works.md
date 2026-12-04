@@ -87,7 +87,8 @@ The agent finds pages through the site's `llms.txt` index or its sitemaps.
   and reports it. It does not try to get around the block. A page asked as `.html` whose `.md` copy fails is rendered
   instead, as any page with no copy is.
 - What leaves your machine: the pages the agent fetches from those sites. No telemetry. Installing downloads
-  `playwright-core` from npm and, if you agree, Chromium from Playwright's servers.
+  `playwright-core` from npm and, if you agree, Chromium from Playwright's servers. If you do not, the script renders
+  with your installed Google Chrome, headless, in a fresh profile.
 - A `PreToolUse` hook (`guard.mjs`, named in the agent file) limits Read to the install folder. It limits Bash to the
   script and to `grep` on absolute paths in that folder. grep can use only short options, a command can have no
   unquoted wildcards or `#`, and commands can join only with `&&`. The only redirect it allows is `2>&1`. The only

@@ -20,10 +20,8 @@ const run = (out, ...args) => {
   const r = spawnSync(process.execPath, [SCRIPT, '--out', out, ...args], { encoding: 'utf8', env: { ...process.env, ...NO_BROWSER } });
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
-// A fresh fetch offline: the script's copy beside a stub playwright-core. pages: URL -> { text, links, status, sel, to, first, navErr }
-// (first: URL before the render; text: a string, or one per poll, the last repeating); raw and twin: path -> body or { status, body, to (final URL), down (code, every call), timeouts, fails, lateFails
-// (calls that throw), wait (ms) }; seed: cache file -> age in minutes. env.NO_SHELL fails the headless shell only,
-// env.NO_LAUNCH every browser.
+// Offline fetch: the script beside a stub playwright-core. pages: URL -> { text (one per poll), links, status, sel, to, first, navErr };
+// raw, twin: path -> body or { status, body, to, down, timeouts, fails, lateFails, wait }; seed: file -> age (min); env NO_SHELL, NO_LAUNCH.
 const STUB = `const { pages = {}, raw = {}, twin = {} } = JSON.parse(process.env.STUB), now = Date.now;
 let skew = 0; // waits advance the clock, so a 20 s render cap costs nothing
 Date.now = () => now() + skew;

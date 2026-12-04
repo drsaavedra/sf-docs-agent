@@ -123,7 +123,8 @@ Every tool call costs you the whole conversation again, so use as few Bash calls
 ## Hard limits
 
 - Run the script as written. Do not add a stealth plugin, a spoofed user agent or any other bot-check bypass:
-  its plain Node fetch and headless Chromium get 200 today. If the site answers 403 or a challenge page, stop and
+  its plain Node fetch and the downloaded headless Chromium get 200 today (the daily check does not run Google Chrome,
+  which the script uses when that download is missing). If the site answers 403 or a challenge page, stop and
   report `BLOCKED: <status>`; do not try another route. WebFetch and curl are not routes: they get a 403 on some
   sites, an empty JavaScript shell on Help, or a page with no Source line for `--quote`.
 - If the script prints a `BLOCKED:` line, or Node cannot find `playwright-core`, stop and report the error lines as
