@@ -69,7 +69,7 @@ It covers developer.salesforce.com, architect.salesforce.com, help.salesforce.co
 ## How it works
 
 1. **Finds the page.** It searches the site's `llms.txt` index or sitemaps, or starts from the link you give it.
-2. **Reads the cleanest copy.** Where Salesforce publishes a `.md` copy of a page (the new developer docs, architect, SLDS 2), it reads that. Help, admin and some older guides have none, so it renders them in a headless browser. No fake user agent, no stealth plugin.
+2. **Reads the cleanest copy.** Where Salesforce publishes a `.md` copy of a page (the new developer docs, architect, SLDS 2), it reads that. Those copies, the indexes and the sitemaps load with plain Node `fetch`, no browser. Help, admin and some older guides have none, so it renders them in a headless browser, which starts only when a page needs it. No fake user agent, no stealth plugin.
 3. **Picks lines, not prose.** The model reads the cached page in the agent's own context and picks line numbers. A script copies those lines, each with its official URL.
 4. **Names what it missed.** A page it did not read, or a link it did not follow, comes back as a gap.
 5. **Reads each page once a day.** Pages are cached on your machine for 24 hours, by URL, and every session and project shares the cache. Ask again in another session and the page comes from disk: no network call, no browser. That makes rendered Help pages faster the second time ([runs](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/benchmarks.md#a-second-session-on-a-warm-cache)).
