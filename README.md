@@ -74,6 +74,29 @@ It covers developer.salesforce.com, architect.salesforce.com, help.salesforce.co
 4. **Names what it missed.** A page it did not read, or a link it did not follow, comes back as a gap.
 5. **Reads each page once a day.** Pages are cached on your machine for 24 hours, by URL, and every session and project shares the cache. Ask again in another session and the page comes from disk: no network call, no browser. That makes rendered Help pages faster the second time ([runs](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/benchmarks.md#a-second-session-on-a-warm-cache)).
 
+### How sf-docs-agent reads each site
+
+The agent reads the `.md` copy of a page where the site publishes one. Not every Salesforce docs site does yet.
+
+Give the script an `.html` or bare URL for a new developer docs, architect or LDS page and it fetches the `.md` copy
+instead. The same goes for an atlas URL that now redirects to the new docs.
+
+The agent finds pages through the site's `llms.txt` index or its sitemaps.
+
+| Site | How | Where it finds pages |
+|---|---|---|
+| developer.salesforce.com, new docs | the `.md` copy Salesforce publishes | `/docs/llms.txt` and one index per product |
+| developer.salesforce.com, atlas docs that moved (Apex, Object Reference, Metadata API, Tooling API and more) | the `.md` copy of the new page (the atlas URL redirects to it, by 7 November 2026) | the product's index |
+| developer.salesforce.com, atlas docs that still render (Connect REST API) | renders the page, code samples included | the product's index |
+| developer.salesforce.com, API reference pages (`?meta=<operation>`) | renders the page | the product's index |
+| developer.salesforce.com, OpenAPI reference pages (`/references/<api>`, where UI API's atlas reference redirects) | renders the whole API as one page and drops a `#tag/.../operation/...` fragment; the operation is found by searching the saved page | the product's index |
+| developer.salesforce.com, component reference pages | the `.md` copy, with the attribute table from the rendered Specification tab | the product's index |
+| architect.salesforce.com | the `.md` copy, also for section pages and the home page (`/index.md`) | `/llms.txt` |
+| help.salesforce.com, articles and knowledge articles | renders the page | links in other docs and articles, and Help's product sitemaps |
+| admin.salesforce.com | renders the page; a topic, tag or author page gives all its post cards | `/sitemap_index.xml` and its post sitemaps |
+| lightningdesignsystem.com (SLDS 2) | the `.md` copy | the home page's link list |
+| v1.lightningdesignsystem.com (SLDS 1) | renders the page | the home page's link list |
+
 To check a line, replace `<cache path>` (the agent's Sources name it) and `<quote>` below. Apostrophes are safe, and the cache saves curly quotes as straight ones, so a quote you retype still matches. Keep one quote on one line with no blank line around it, since grep counts a blank line as matching every line. Any count above 0 means the line is on the page.
 
 ```
@@ -82,7 +105,7 @@ grep -c -F -f - <cache path> <<'EOF'
 EOF
 ```
 
-Every site, and how it reads each one: [docs/how-it-works.md](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/how-it-works.md)
+Why an agent and not a skill, and how the hook checks quotes: [docs/how-it-works.md](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/how-it-works.md)
 
 ## How it compares
 
@@ -106,7 +129,7 @@ Every number, per question, with the dates and method: [docs/benchmarks.md](http
 - The agent has Bash and Read. A hook limits Bash to the agent's script and to `grep` on files in its install folder. It limits Read to that folder, and it checks each quote in the agent's report against the cached page, when the agent hands its report back with Claude Code's hand-back tool. The hook stops all other commands. It checks the text of each command before the command runs, so it is not an operating system sandbox.
 - No telemetry. Only the docs pages it fetches leave your machine.
 
-How it reads each site, and the full list: [docs/how-it-works.md](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/how-it-works.md)
+How it reads each site: [the table above](#how-sf-docs-agent-reads-each-site). More detail: [docs/how-it-works.md](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/how-it-works.md)
 
 ## Develop
 

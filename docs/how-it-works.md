@@ -33,26 +33,7 @@ links and the padding in table rows.
 
 ## How sf-docs-agent reads each site
 
-The agent reads the `.md` copy of a page where the site publishes one. Not every Salesforce docs site does yet.
-
-Give the script an `.html` or bare URL for a new developer docs, architect or LDS page and it fetches the `.md` copy
-instead. The same goes for an atlas URL that now redirects to the new docs.
-
-The agent finds pages through the site's `llms.txt` index or its sitemaps.
-
-| Site | How | Where it finds pages |
-|---|---|---|
-| developer.salesforce.com, new docs | the `.md` copy Salesforce publishes | `/docs/llms.txt` and one index per product |
-| developer.salesforce.com, atlas docs that moved (Apex, Object Reference, Metadata API, Tooling API and more) | the `.md` copy of the new page (the atlas URL redirects to it, by 7 November 2026) | the product's index |
-| developer.salesforce.com, atlas docs that still render (Connect REST API) | renders the page, code samples included | the product's index |
-| developer.salesforce.com, API reference pages (`?meta=<operation>`) | renders the page | the product's index |
-| developer.salesforce.com, OpenAPI reference pages (`/references/<api>`, where UI API's atlas reference redirects) | renders the whole API as one page and drops a `#tag/.../operation/...` fragment; the operation is found by searching the saved page | the product's index |
-| developer.salesforce.com, component reference pages | the `.md` copy, with the attribute table from the rendered Specification tab | the product's index |
-| architect.salesforce.com | the `.md` copy, also for section pages and the home page (`/index.md`) | `/llms.txt` |
-| help.salesforce.com, articles and knowledge articles | renders the page | links in other docs and articles, and Help's product sitemaps |
-| admin.salesforce.com | renders the page; a topic, tag or author page gives all its post cards | `/sitemap_index.xml` and its post sitemaps |
-| lightningdesignsystem.com (SLDS 2) | the `.md` copy | the home page's link list |
-| v1.lightningdesignsystem.com (SLDS 1) | renders the page | the home page's link list |
+The table of every site, and how the agent reads each one, is in the [README](https://github.com/drsaavedra/sf-docs-agent#how-sf-docs-agent-reads-each-site).
 
 ## Limitations
 
