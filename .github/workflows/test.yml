@@ -26,3 +26,34 @@ jobs:
       - run: npm ci
       - run: npx playwright-core install --with-deps --only-shell chromium
       - run: npm test
+
+  # Install this commit the way npx github:drsaavedra/sf-docs-agent does (npm packs the repo, then runs its bin), and
+  # check the agent is wired to the installed script and guard. No browser download: the installer is not asked.
+  install:
+    name: installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Pack and install this commit
+        shell: bash
+        run: |
+          tgz="$RUNNER_TEMP/$(npm pack --pack-destination "$RUNNER_TEMP" --json | node -p "JSON.parse(require('fs').readFileSync(0))[0].filename")"
+          cfg="$RUNNER_TEMP/cfg"
+          # Outside the checkout: inside it, npx resolves sf-docs-agent to this package and finds no command.
+          (cd "$RUNNER_TEMP" && CLAUDE_CONFIG_DIR="$cfg" npx --yes --package="$tgz" sf-docs-agent < /dev/null)
+          agent="$cfg/agents/sf-docs.md"
+          grep -c -F '"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sf-docs/fetch-docs.mjs"' "$agent"
+          if grep -q -F "$RUNNER_TEMP" "$agent"; then echo "::error::an install path was written into the agent"; exit 1; fi
+          # The agent's own hook line: an allowed call exits 0 only if its path reaches the installed guard, and curl must exit 2.
+          hook=$(sed -n "s/^ *command: '\(.*guard\.mjs.*\)'\$/\1/p" "$agent")
+          [ -n "$hook" ] || { echo "::error::no guard hook line in the agent"; exit 1; }
+          echo '{"tool_name":"Bash","tool_input":{"command":"node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sf-docs/fetch-docs.mjs\" --search x"}}' \
+            | CLAUDE_CONFIG_DIR="$cfg" sh -c "$hook"
+          s=0; echo '{"tool_name":"Bash","tool_input":{"command":"curl https://x"}}' | CLAUDE_CONFIG_DIR="$cfg" sh -c "$hook" || s=$?
+          [ "$s" = 2 ] || { echo "::error::the agent's hook gave $s for curl, not 2"; exit 1; }
+          test -f "$cfg/sf-docs/node_modules/playwright-core/package.json"
+          echo "installed $tgz: agent wired, guard refuses curl, playwright-core present"
