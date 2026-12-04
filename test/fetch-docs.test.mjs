@@ -21,21 +21,31 @@ const run = (out, ...args) => {
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
 // A fresh fetch offline: the script's copy beside a stub playwright-core. pages: URL -> { text, links, status, sel, to, first, navErr }
-// (first: URL before the render; text: a string, or one per poll, the last repeating); raw: path -> body or { status, body }; twin: path -> { status, body } or { reject }; seed: cache file -> age in minutes.
+// (first: URL before the render; text: a string, or one per poll, the last repeating); raw and twin: path -> body or { status, body, to (final URL), down (code, every call), timeouts, fails, lateFails
+// (calls that throw), wait (ms) }; seed: cache file -> age in minutes. env.NO_LAUNCH makes Chromium fail to start.
 const STUB = `const { pages = {}, raw = {}, twin = {} } = JSON.parse(process.env.STUB), now = Date.now;
 let skew = 0; // waits advance the clock, so a 20 s render cap costs nothing
 Date.now = () => now() + skew;
-export const chromium = { launch: async () => ({ close: async () => {}, newPage: async () => { let at = '', seen = false; return {
+// Raw URLs go through Node's fetch: answer them from raw, keyed by path and query.
+globalThis.fetch = async (u, init) => { const { pathname, search } = new URL(u), k = pathname + search, v = raw[k] ?? twin[k];
+  if (k in twin) console.error('twin read');
+  // As the hosts did from a GitHub runner: Node's default user agent gets 403.
+  if (!init?.headers?.['user-agent']?.startsWith('sf-docs-agent (')) return { status: 403, url: u, text: async () => 'Access Denied' };
+  const o = typeof v === 'object' ? v : { status: 200, body: v };
+  if (o.wait) await new Promise(r => setTimeout(r, o.wait));
+  if (o.down) throw Object.assign(new TypeError('fetch failed'), { cause: { code: o.down } });
+  if (o.timeouts-- > 0) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+  if (o.lateFails-- > 0) { skew += 1e9; throw new TypeError('fetch failed'); } // fails after the budget ran out
+  if (o.fails-- > 0) throw new TypeError('fetch failed'); return { status: o.status, url: o.to ?? u, text: async () => o.body }; };
+export const chromium = { launch: async () => { console.error('launched'); if (process.env.NO_LAUNCH) throw new Error('no chromium'); return { close: async () => {}, newPage: async () => { let at = '', seen = false; return {
   goto: async u => { at = u; if (pages[u]?.navErr) throw new Error(pages[u].navErr); return { status: () => pages[u]?.status ?? 200 }; },
   url: () => (!seen && pages[at]?.first) || pages[at]?.to || at,
   waitForTimeout: async ms => { skew += ms; }, close: async () => {},
   evaluate: async (f, a) => {
-    if (typeof a === 'string') { console.error('twin read'); if (twin[a].reject) throw new Error(twin[a].reject); return twin[a]; }
-    if (a.length === 3) return a[0].map(p => ({ p, ...(typeof raw[p] === 'object' ? raw[p] : { status: 200, body: raw[p] }) }));
     console.error('rendered'); seen = true;
     const t = pages[at].text, n = pages[at].n = (pages[at].n ?? -1) + 1;
     return { sel: pages[at].sel ?? 'div.body', text: Array.isArray(t) ? t[Math.min(n, t.length - 1)] : t, links: pages[at].links ?? '', pending: 0 };
-  } }; } }) };`;
+  } }; } }; } };`;
 function fetched(stub, ...args) {
   return withStub(STUB, { ...stub.env, STUB: JSON.stringify(stub) }, out => {
     for (const [f, age] of Object.entries(stub.seed ?? {})) {
@@ -751,12 +761,27 @@ test('a twin that fails at load does not stop the read of the page the render en
   assert.match(readFileSync(atlasFile(r, 'old'), 'utf8'), /The twin text\./, r.out);
 });
 
-test('a twin read that rejects, or times out in the page, keeps the rendered text and says why', () => {
-  for (const [tw, why] of [[{ reject: 'context destroyed' }, 'context destroyed'], [{ why: 'TimeoutError' }, 'TimeoutError']]) {
+test('a twin read that fails, or times out, keeps the rendered text and says why', () => {
+  for (const [tw, why] of [[{ down: 'ECONNRESET' }, 'ECONNRESET'], [{ timeouts: 1 }, 'TimeoutError']]) {
     const r = fetched({ pages: { [`${ATLAS}/old.htm`]: { text: 'The rendered topic text.', to: MOVED } }, twin: { [MOVED_MD]: tw } }, `${ATLAS}/old.htm`);
     assert.match(r.out, new RegExp(`\\[twin failed: ${why}\\]`), r.out + r.err);
     assert.match(readFileSync(atlasFile(r, 'old'), 'utf8'), /The rendered topic text\./);
   }
+});
+
+test('a twin read that redirects to another page keeps the rendered text and is not marked missing', () => {
+  const r = fetched({ pages: { [`${ATLAS}/old.htm`]: { text: 'The rendered topic text.', to: MOVED } },
+    twin: { [MOVED_MD]: { status: 200, body: '<!doctype html><p>Sign in', to: 'https://login.salesforce.com/' } } }, `${ATLAS}/old.htm`);
+  assert.match(r.out, /\[twin failed: redirected https:\/\/login\.salesforce\.com\/\]/, r.out);
+  assert.match(readFileSync(atlasFile(r, 'old'), 'utf8'), /The rendered topic text\./);
+  assert.equal(existsSync(join(r.cache, DEV, `${MOVED_MD}.missing`)), false);
+});
+
+test('a twin read redirected only to its own https or http copy is still read', () => {
+  const r = fetched({ pages: { [`${ATLAS}/old.htm`]: { text: 'Rendered.', to: MOVED } },
+    twin: { [MOVED_MD]: { status: 200, body: '# Moved\n\nThe twin text.', to: `http://${DEV}${MOVED_MD}` } } }, `${ATLAS}/old.htm`);
+  assert.match(r.out, /\[twin \//, r.out);
+  assert.doesNotMatch(r.out, /twin failed/, r.out);
 });
 
 test('a twin already marked missing is not read', () => {
@@ -993,6 +1018,120 @@ test('a twin that answers 500 falls back too, and leaves no marker, so it is tri
   const r = fetched({ raw: { [PAGE_MD]: { status: 500, body: 'error' } }, pages: { [PAGE]: { text: 'The rendered page text.' } } }, PAGE);
   assert.match(r.out, /div\.body/, r.out);
   assert.equal(existsSync(join(r.cache, DEV, `${PAGE_MD}.missing`)), false);
+});
+
+test('an offline test that misses its cache fails at once, not on the live site', () => {
+  const r = run(cache({}), `${DEV}${PAGE_MD}`);
+  assert.match(r.out, /^0 \d+ \/docs\/a\/b\/c\/page\.md error: offline_test$/m, r.out + r.err);
+});
+
+test('a call of raw URLs only reads them with Node fetch and never starts Chromium', () => {
+  const r = fetched({ raw: { [PAGE_MD]: '# Page\n\nRaw text.', '/docs/llms.txt': '# Index' } }, PAGE_MD, `${DEV}/docs/llms.txt`);
+  assert.match(r.out, /^200 \d+ \/docs\/a\/b\/c\/page\.md -> /m, r.out);
+  assert.doesNotMatch(r.err, /launched/, r.err);
+});
+
+test('a raw 403 is reported as read, with no browser retry', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 403, body: 'Forbidden' } } }, PAGE_MD);
+  assert.match(r.out, /^403 9 \/docs\/a\/b\/c\/page\.md/m, r.out);
+  assert.doesNotMatch(r.err, /launched|rendered/, r.err);
+});
+
+test('a raw network error is tried once more; a second one is reported', () => {
+  const once = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', fails: 1 } } }, PAGE_MD);
+  assert.match(once.out, /^200 \d+ \/docs\/a\/b\/c\/page\.md -> /m, once.out);
+  const twice = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', fails: 2 } } }, PAGE_MD);
+  assert.match(twice.out, /^0 \d+ \/docs\/a\/b\/c\/page\.md error: fetch failed/m, twice.out);
+});
+
+test('a raw network error after the budget ran out is not tried again', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', lateFails: 1 } } }, '--budget', '60', PAGE_MD);
+  assert.match(r.out, /^0 \d+ \/docs\/a\/b\/c\/page\.md error: fetch failed/m, r.out);
+});
+
+test('a raw read that redirects off the doc sites is shown, not saved', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: 'Sign in', to: 'https://login.salesforce.com/' } } }, PAGE_MD);
+  assert.match(r.out, /page\.md \[redirected https:\/\/login\.salesforce\.com\/\] not saved: left the doc sites/, r.out);
+  assert.equal(existsSync(join(r.cache, DEV, PAGE_MD)), false);
+});
+
+test('a raw redirect is judged as a rendered one: a successor is kept and cited, the home page is not', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Home', to: `https://${DEV}/` } } }, PAGE_MD);
+  assert.match(r.out, /page\.md \[redirected https:\/\/developer\.salesforce\.com\/\] not saved: landed on another page/, r.out);
+  const renamed = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# New', to: `https://${DEV}/docs/a/b/c/new-page.md` } } }, PAGE_MD);
+  assert.match(renamed.out, /page\.md \[redirected https:\/\/developer\.salesforce\.com\/docs\/a\/b\/c\/new-page\.md\] -> /, renamed.out);
+  const same = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', to: `http://${DEV}${PAGE_MD}` } } }, PAGE_MD);
+  assert.match(same.out, /^200 \d+ \/docs\/a\/b\/c\/page\.md -> /m, same.out);
+});
+
+test('a twin redirected to a login shell is not marked missing', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '<!doctype html><p>Sign in', to: 'https://login.salesforce.com/' } },
+    pages: { [PAGE]: { text: 'The rendered page text.' } } }, PAGE);
+  assert.match(r.err, /rendered/, r.err);
+  assert.equal(existsSync(join(r.cache, DEV, `${PAGE_MD}.missing`)), false);
+});
+
+test('a twin that redirects to a successor on another doc site is kept and cited, not rendered', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Other', to: 'https://architect.salesforce.com/docs/x/page.md' } },
+    pages: { [PAGE]: { text: 'The rendered page text.' } } }, PAGE);
+  assert.match(r.out, /\[redirected https:\/\/architect\.salesforce\.com\/docs\/x\/page\.md\] -> /, r.out);
+  assert.doesNotMatch(r.err, /rendered/, r.err);
+});
+
+test('a host that cannot be reached fails its queued raw paths without fetching them', () => {
+  const ps = Array.from({ length: 6 }, (_, i) => `/docs/a/b/c/p${i}.md`);
+  const raw = Object.fromEntries(ps.map((p, i) => [p, i < 5 ? { down: 'ENOTFOUND' } : '# Reachable']));
+  const r = fetched({ raw }, ...ps.map(p => `${DEV}${p}`));
+  assert.match(r.out, /^0 \d+ \/docs\/a\/b\/c\/p5\.md error: ENOTFOUND/m, r.out);
+});
+
+test('a host that answered once is not marked down by a later connect error', () => {
+  const ps = Array.from({ length: 7 }, (_, i) => `/docs/a/b/c/p${i}.md`);
+  const raw = Object.fromEntries(ps.map((p, i) => [p, i > 0 && i < 6 ? { down: 'ECONNREFUSED', wait: 20 } : `# Reachable ${i}`]));
+  const r = fetched({ raw }, ...ps.map(p => `${DEV}${p}`));
+  assert.match(r.out, /^200 \d+ \/docs\/a\/b\/c\/p6\.md -> /m, r.out);
+});
+
+test('a twin Node fetch cannot reach falls back to the render, which may use another route (a proxy)', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { down: 'ENOTFOUND' } }, pages: { [PAGE]: { text: 'The rendered page text.' } } }, PAGE);
+  assert.match(r.err, /rendered/, r.err);
+  assert.match(readFileSync(join(r.cache, DEV, `${PAGE_MD.replace('.md', '.html')}.txt`), 'utf8'), /The rendered page text\./);
+});
+
+test('connect timeouts never mark a host down: its queued paths are still fetched', () => {
+  const ps = Array.from({ length: 6 }, (_, i) => `/docs/a/b/c/p${i}.md`);
+  const raw = Object.fromEntries(ps.map((p, i) => [p, i < 5 ? { down: 'UND_ERR_CONNECT_TIMEOUT' } : '# Reachable']));
+  const r = fetched({ raw }, ...ps.map(p => `${DEV}${p}`));
+  assert.match(r.out, /^200 \d+ \/docs\/a\/b\/c\/p5\.md -> /m, r.out);
+});
+
+test('a raw read that hits its own time limit is not tried again', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', timeouts: 1 } } }, PAGE_MD);
+  assert.match(r.out, /^0 \d+ \/docs\/a\/b\/c\/page\.md error: The operation was aborted due to timeout/m, r.out);
+});
+
+test('a Chromium that will not start skips only the pages it had to render, and the run still ends in full', () => {
+  const a = `${ATLAS}/a.htm`, b = `${ATLAS}/b.htm`;
+  const r = fetched({ raw: { [PAGE_MD]: '# Page' }, pages: { [a]: { text: 'A' }, [b]: { text: 'B' } }, env: { NO_LAUNCH: '1' } }, PAGE_MD, a, b);
+  assert.equal(r.code, 3, r.err);
+  assert.equal(r.err.match(/BLOCKED: headless Chromium did not start/g)?.length, 1, r.err);
+  assert.match(r.out, /^200 \d+ \/docs\/a\/b\/c\/page\.md -> /m, r.out);
+  assert.match(r.out, /^not fetched \(no browser\) https:\/\/developer\.salesforce\.com\/docs\/atlas\.en-us\.api_meta\.meta\/api_meta\/b\.htm$/m, r.out);
+  assert.match(r.out, /^fetched 1, 200 1, .*not fetched 2 \(no browser\)/m, r.out);
+});
+
+test('exit 3 for a Chromium that will not start survives a later failure in the same run', () => {
+  const idx = '/apex/Help_SiteMapIndexExternal?producttype=ai', a = `${ATLAS}/a.htm`;
+  const r = fetched({ raw: { [idx]: '<sitemapindex><sitemap><loc>https://example.com/a.xml</loc></sitemap></sitemapindex>' },
+    pages: { [a]: { text: 'A' } }, env: { NO_LAUNCH: '1' } }, '--terms', 'flow', `https://help.salesforce.com${idx}`, a);
+  assert.match(r.out, /no sitemap on a doc site/, r.out);
+  assert.equal(r.code, 3, r.out + r.err);
+});
+
+test('Chromium starts once, however many pages need rendering', () => {
+  const a = `${ATLAS}/a.htm`, b = `${ATLAS}/b.htm`;
+  const r = fetched({ raw: { [PAGE_MD]: '# Page' }, pages: { [a]: { text: 'A text.' }, [b]: { text: 'B text.' } } }, PAGE_MD, a, b);
+  assert.equal(r.err.match(/launched/g)?.length, 1, r.err);
 });
 
 test('a saved .md page drops image URLs and table padding, and leaves code alone', () => {

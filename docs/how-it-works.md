@@ -64,10 +64,11 @@ The table of every site, and how the agent reads each one, is in the [README](ht
   block's line range; past that it prints only the matching lines. A list on a rendered page has no markers, so the script cannot see
   it, and there the agent can still stop a row early. On the five-of-six integration patterns case, all six came back
   in 27 of 27 runs (2026-11-03, three builds).
-- If a site starts blocking headless browsers, the agent stops and reports it. It does not try to get around the block.
-- What leaves your machine: the pages the agent fetches from those sites (and each site's `robots.txt`, which raw
-  fetches load first). No telemetry. Installing downloads `playwright-core` from npm and, if you agree, Chromium from
-  Playwright's servers.
+- If a site starts blocking the headless browser, or answers 403 to a `.md` page asked for directly, the agent stops
+  and reports it. It does not try to get around the block. A page asked as `.html` whose `.md` copy fails is rendered
+  instead, as any page with no copy is.
+- What leaves your machine: the pages the agent fetches from those sites. No telemetry. Installing downloads
+  `playwright-core` from npm and, if you agree, Chromium from Playwright's servers.
 - A `PreToolUse` hook (`guard.mjs`, named in the agent file) limits Read to the install folder. It limits Bash to the
   script and to `grep` on absolute paths in that folder. grep can use only short options, a command can have no
   unquoted wildcards or `#`, and commands can join only with `&&`. The only redirect it allows is `2>&1`. The only

@@ -24,5 +24,7 @@ export const withStub = (source, env, prepare, ...args) => {
   return { code: r.status, out: r.stdout, err: r.stderr, cache: out };
 };
 
-// The real script with no browser to find: a cached test that stops hitting the cache fails at once, not on a live site.
-export const NO_BROWSER = { SF_DOCS_CACHE_HOURS: '', PLAYWRIGHT_BROWSERS_PATH: join(tmpdir(), 'no-browser-here') };
+// The real script with no browser to find and no network for Node fetch: a cached test that stops hitting the cache
+// fails at once (status 0, error: offline_test), not on a live site.
+export const NO_BROWSER = { SF_DOCS_CACHE_HOURS: '', PLAYWRIGHT_BROWSERS_PATH: join(tmpdir(), 'no-browser-here'),
+  NODE_OPTIONS: '--import=data:text/javascript,globalThis.fetch=()=>Promise.reject(Error(`offline_test`))' };
