@@ -28,6 +28,8 @@ Date.now = () => now() + skew;
 // Raw URLs go through Node's fetch: answer them from raw, keyed by path and query.
 globalThis.fetch = async u => { const { pathname, search } = new URL(u), v = raw[pathname + search];
   const o = typeof v === 'object' ? v : { status: 200, body: v };
+  if (o.timeouts-- > 0) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+  if (o.lateFails-- > 0) { skew += 1e9; throw new TypeError('fetch failed'); } // fails after the budget ran out
   if (o.fails-- > 0) throw new TypeError('fetch failed'); return { status: o.status, text: async () => o.body }; };
 export const chromium = { launch: async () => (console.error('launched'), { close: async () => {}, newPage: async () => { let at = '', seen = false; return {
   goto: async u => { at = u; if (pages[u]?.navErr) throw new Error(pages[u].navErr); return { status: () => pages[u]?.status ?? 200 }; },
@@ -1015,6 +1017,16 @@ test('a raw network error is tried once more; a second one is reported', () => {
   assert.match(once.out, /^200 \d+ \/docs\/a\/b\/c\/page\.md -> /m, once.out);
   const twice = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', fails: 2 } } }, PAGE_MD);
   assert.match(twice.out, /^0 \d+ \/docs\/a\/b\/c\/page\.md error: fetch failed/m, twice.out);
+});
+
+test('a raw network error after the budget ran out is not tried again', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', lateFails: 1 } } }, '--budget', '60', PAGE_MD);
+  assert.match(r.out, /^0 \d+ \/docs\/a\/b\/c\/page\.md error: fetch failed/m, r.out);
+});
+
+test('a raw read that hits its own time limit is not tried again', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', timeouts: 1 } } }, PAGE_MD);
+  assert.match(r.out, /^0 \d+ \/docs\/a\/b\/c\/page\.md error: The operation was aborted due to timeout/m, r.out);
 });
 
 test('Chromium starts once, however many pages need rendering', () => {

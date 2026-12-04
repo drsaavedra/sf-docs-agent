@@ -604,9 +604,11 @@ try {
       while (next < paths.length) {
         const k = next++, p = paths[k];
         if (Date.now() >= deadline) { got[k] = { p, late: true }; continue; }
-        // One retry on a network error (Node's fetch sees a connect timeout now and then); an HTTP status is final.
+        // One retry on a network error (Node's fetch sees a connect timeout now and then), never on our own 30 s
+        // timeout or past the budget; an HTTP status is final.
         const get = () => fetch(origin + p, { signal: AbortSignal.timeout(RAW_TIMEOUT_MS) });
-        try { const r = await get().catch(get); got[k] = { p, status: r.status, body: await r.text() }; }
+        const again = e => { if (e.name === 'TimeoutError' || Date.now() >= deadline) throw e; return get(); };
+        try { const r = await get().catch(again); got[k] = { p, status: r.status, body: await r.text() }; }
         catch (e) { got[k] = { p, status: 0, body: `error: ${e.cause?.code || e.message}` }; }
       }
     }));
