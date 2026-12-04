@@ -45,6 +45,9 @@ const MAX_AGE = (Number.isFinite(hours) && hours >= 0 ? hours : 24) * 3600 * 100
 const PRUNE_AGE = Math.max(MAX_AGE, 10 * 60 * 1000);
 // A raw fetch that hangs (Help sitemaps do) would otherwise stall the whole call past the caller's tool timeout.
 const RAW_TIMEOUT_MS = 30000;
+// Node's default user agent ("node") gets 403 from these hosts on cloud IPs (measured on a GitHub runner, 2026-12-04).
+// Name the agent instead: an honest user agent, not a browser's.
+const UA = { 'user-agent': 'sf-docs-agent (+https://github.com/drsaavedra/sf-docs-agent)' };
 // A file from before the Source: line existed is stale, so --quote can always name the official page. Only the first
 // 8 bytes are read, once per URL per run: indexes run to megabytes.
 const fresh = new Map();
@@ -618,7 +621,7 @@ try {
         if (down) { got[k] = { p, status: 0, body: down }; continue; }
         // One retry on a network error (Node's fetch sees a connect timeout now and then), never on our own 30 s
         // timeout or past the budget; an HTTP status is final.
-        const get = () => fetch(origin + p, { signal: AbortSignal.timeout(RAW_TIMEOUT_MS) });
+        const get = () => fetch(origin + p, { headers: UA, signal: AbortSignal.timeout(RAW_TIMEOUT_MS) });
         const again = e => { if (e.name === 'TimeoutError' || Date.now() >= deadline) throw e; return get(); };
         try { const r = await get().catch(again); answered = true; got[k] = { p, status: r.status, body: await r.text(), to: r.url }; }
         catch (e) {
@@ -675,7 +678,7 @@ try {
       if (!moved || noTwin(moved) || moved.href === tried) return false;
       tried = moved.href;
       // Node fetch, as raw reads are. 15 s, not RAW_TIMEOUT_MS: a rendered page's budget has to hold this read.
-      const tw = await fetch(moved.href, { signal: AbortSignal.timeout(15000) })
+      const tw = await fetch(moved.href, { headers: UA, signal: AbortSignal.timeout(15000) })
         .then(async r => ({ status: r.status, body: await r.text(), to: new URL(r.url) })).catch(e => ({ why: e.cause?.code || e.name }));
       if (tw.to && !sameDoc(tw.to, moved)) tw.why = `redirected ${tw.to.href}`; // fetch follows any redirect: not this twin
       const gone = !tw.why && missingTwin(tw.status, tw.body);

@@ -27,8 +27,10 @@ const STUB = `const { pages = {}, raw = {}, twin = {} } = JSON.parse(process.env
 let skew = 0; // waits advance the clock, so a 20 s render cap costs nothing
 Date.now = () => now() + skew;
 // Raw URLs go through Node's fetch: answer them from raw, keyed by path and query.
-globalThis.fetch = async u => { const { pathname, search } = new URL(u), k = pathname + search, v = raw[k] ?? twin[k];
+globalThis.fetch = async (u, init) => { const { pathname, search } = new URL(u), k = pathname + search, v = raw[k] ?? twin[k];
   if (k in twin) console.error('twin read');
+  // As the hosts did from a GitHub runner: Node's default user agent gets 403.
+  if (!init?.headers?.['user-agent']?.startsWith('sf-docs-agent (')) return { status: 403, url: u, text: async () => 'Access Denied' };
   const o = typeof v === 'object' ? v : { status: 200, body: v };
   if (o.wait) await new Promise(r => setTimeout(r, o.wait));
   if (o.down) throw Object.assign(new TypeError('fetch failed'), { cause: { code: o.down } });
