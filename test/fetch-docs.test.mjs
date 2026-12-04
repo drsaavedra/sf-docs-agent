@@ -765,6 +765,14 @@ test('a twin read that fails, or times out, keeps the rendered text and says why
   }
 });
 
+test('a twin read that redirects to another page keeps the rendered text and is not marked missing', () => {
+  const r = fetched({ pages: { [`${ATLAS}/old.htm`]: { text: 'The rendered topic text.', to: MOVED } },
+    twin: { [MOVED_MD]: { status: 200, body: '<!doctype html><p>Sign in', to: 'https://login.salesforce.com/' } } }, `${ATLAS}/old.htm`);
+  assert.match(r.out, /\[twin failed: redirected https:\/\/login\.salesforce\.com\/\]/, r.out);
+  assert.match(readFileSync(atlasFile(r, 'old'), 'utf8'), /The rendered topic text\./);
+  assert.equal(existsSync(join(r.cache, DEV, `${MOVED_MD}.missing`)), false);
+});
+
 test('a twin already marked missing is not read', () => {
   const r = fetched({ pages: { [`${ATLAS}/old.htm`]: { text: 'The rendered topic text.', to: MOVED } }, twin: { [MOVED_MD]: { status: 200, body: 'no' } }, seed: { [`developer.salesforce.com${MOVED_MD}.missing`]: 0 } }, `${ATLAS}/old.htm`);
   assert.doesNotMatch(r.err, /twin read/, r.out + r.err);

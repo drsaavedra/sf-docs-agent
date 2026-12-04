@@ -674,7 +674,8 @@ try {
       tried = moved.href;
       // Node fetch, as raw reads are. 15 s, not RAW_TIMEOUT_MS: a rendered page's budget has to hold this read.
       const tw = await fetch(moved.href, { signal: AbortSignal.timeout(15000) })
-        .then(async r => ({ status: r.status, body: await r.text() })).catch(e => ({ why: e.cause?.code || e.name }));
+        .then(async r => ({ status: r.status, body: await r.text(), to: new URL(r.url) })).catch(e => ({ why: e.cause?.code || e.name }));
+      if (tw.to && !sameDoc(tw.to, moved)) tw.why = `redirected ${tw.to.href}`; // fetch follows any redirect: not this twin
       const gone = !tw.why && missingTwin(tw.status, tw.body);
       if (gone) markMissing(moved);
       if (!tw.why && !gone && tw.status === 200) {
