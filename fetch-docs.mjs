@@ -597,7 +597,7 @@ try {
   const settle = r => {
     if (deferSpec(r, new URL(r.key).pathname)) return;
     if (!asked.has(r.key) || (r.status === 200 && !r.shell && !r.elsewhere)) return emit(r);
-    if (missingTwin(r.status, r.body)) markMissing(new URL(r.key));
+    if (!r.elsewhere && missingTwin(r.status, r.body)) markMissing(new URL(r.key)); // a redirect says nothing of the twin
     const u = asked.get(r.key);
     const c = isFresh(u) && fromCache(u);
     if (c) emit(c); else rendered.push(u);
@@ -626,10 +626,10 @@ try {
       }
     }));
     // A .md path with no twin (all atlas.en-us.* pages) answers 200 with the HTML app shell: never cache that.
-    // Fetch follows a redirect to any host: one that leaves the origin is shown and cited, never saved as the page.
+    // Fetch follows any redirect: one to another page is shown and cited, never saved as the page asked for.
     for (const r of got) {
       if (r.late) { skip(origin + r.p); continue; }
-      const to = r.to && new URL(r.to), away = !!to && to.origin !== origin;
+      const to = r.to && new URL(r.to), away = !!to && !sameDoc(to, new URL(origin + r.p));
       settle({ ...r, key: origin + r.p, note: away ? ` [redirected ${to.href}]` : '', src: away && to.href,
         offsite: away && !SITES.includes(to.host), elsewhere: away, shell: isShell(r.body) || !r.body.trim() });
     }

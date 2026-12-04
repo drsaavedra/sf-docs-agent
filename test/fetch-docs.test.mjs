@@ -1044,6 +1044,20 @@ test('a raw read that redirects off the doc sites is shown, not saved', () => {
   assert.equal(existsSync(join(r.cache, DEV, PAGE_MD)), false);
 });
 
+test('a raw read that redirects to another page on its host is shown, not saved; a scheme change is not a move', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Index', to: `https://${DEV}/docs/a/b/index.md` } } }, PAGE_MD);
+  assert.match(r.out, /page\.md \[redirected https:\/\/developer\.salesforce\.com\/docs\/a\/b\/index\.md\] not saved: landed on another page/, r.out);
+  const same = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', to: `http://${DEV}${PAGE_MD}` } } }, PAGE_MD);
+  assert.match(same.out, /^200 \d+ \/docs\/a\/b\/c\/page\.md -> /m, same.out);
+});
+
+test('a twin redirected to a login shell is not marked missing', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '<!doctype html><p>Sign in', to: 'https://login.salesforce.com/' } },
+    pages: { [PAGE]: { text: 'The rendered page text.' } } }, PAGE);
+  assert.match(r.err, /rendered/, r.err);
+  assert.equal(existsSync(join(r.cache, DEV, `${PAGE_MD}.missing`)), false);
+});
+
 test('a twin that redirects to another doc site falls back to the page as given', () => {
   const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Other', to: 'https://architect.salesforce.com/x.md' } },
     pages: { [PAGE]: { text: 'The rendered page text.' } } }, PAGE);
