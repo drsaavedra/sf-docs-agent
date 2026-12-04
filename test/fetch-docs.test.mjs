@@ -30,7 +30,7 @@ globalThis.fetch = async u => { const { pathname, search } = new URL(u), v = raw
   const o = typeof v === 'object' ? v : { status: 200, body: v };
   if (o.timeouts-- > 0) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
   if (o.lateFails-- > 0) { skew += 1e9; throw new TypeError('fetch failed'); } // fails after the budget ran out
-  if (o.fails-- > 0) throw new TypeError('fetch failed'); return { status: o.status, text: async () => o.body }; };
+  if (o.fails-- > 0) throw new TypeError('fetch failed'); return { status: o.status, url: o.to ?? u, text: async () => o.body }; };
 export const chromium = { launch: async () => (console.error('launched'), { close: async () => {}, newPage: async () => { let at = '', seen = false; return {
   goto: async u => { at = u; if (pages[u]?.navErr) throw new Error(pages[u].navErr); return { status: () => pages[u]?.status ?? 200 }; },
   url: () => (!seen && pages[at]?.first) || pages[at]?.to || at,
@@ -1022,6 +1022,19 @@ test('a raw network error is tried once more; a second one is reported', () => {
 test('a raw network error after the budget ran out is not tried again', () => {
   const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', lateFails: 1 } } }, '--budget', '60', PAGE_MD);
   assert.match(r.out, /^0 \d+ \/docs\/a\/b\/c\/page\.md error: fetch failed/m, r.out);
+});
+
+test('a raw read that redirects off the doc sites is shown, not saved', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: 'Sign in', to: 'https://login.salesforce.com/' } } }, PAGE_MD);
+  assert.match(r.out, /page\.md \[redirected https:\/\/login\.salesforce\.com\/\] not saved: left the doc sites/, r.out);
+  assert.equal(existsSync(join(r.cache, DEV, PAGE_MD)), false);
+});
+
+test('a twin that redirects to another doc site falls back to the page as given', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Other', to: 'https://architect.salesforce.com/x.md' } },
+    pages: { [PAGE]: { text: 'The rendered page text.' } } }, PAGE);
+  assert.match(r.err, /rendered/, r.err);
+  assert.equal(existsSync(join(r.cache, DEV, PAGE_MD)), false);
 });
 
 test('a raw read that hits its own time limit is not tried again', () => {

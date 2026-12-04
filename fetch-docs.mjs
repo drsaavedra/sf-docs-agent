@@ -588,7 +588,7 @@ try {
   };
   const settle = r => {
     if (deferSpec(r, new URL(r.key).pathname)) return;
-    if (!asked.has(r.key) || (r.status === 200 && !r.shell)) return emit(r);
+    if (!asked.has(r.key) || (r.status === 200 && !r.shell && !r.elsewhere)) return emit(r);
     if (missingTwin(r.status, r.body)) markMissing(new URL(r.key));
     const u = asked.get(r.key);
     const c = isFresh(u) && fromCache(u);
@@ -608,14 +608,17 @@ try {
         // timeout or past the budget; an HTTP status is final.
         const get = () => fetch(origin + p, { signal: AbortSignal.timeout(RAW_TIMEOUT_MS) });
         const again = e => { if (e.name === 'TimeoutError' || Date.now() >= deadline) throw e; return get(); };
-        try { const r = await get().catch(again); got[k] = { p, status: r.status, body: await r.text() }; }
+        try { const r = await get().catch(again); got[k] = { p, status: r.status, body: await r.text(), to: r.url }; }
         catch (e) { got[k] = { p, status: 0, body: `error: ${e.cause?.code || e.message}` }; }
       }
     }));
     // A .md path with no twin (all atlas.en-us.* pages) answers 200 with the HTML app shell: never cache that.
+    // Fetch follows a redirect to any host: one that leaves the origin is shown and cited, never saved as the page.
     for (const r of got) {
-      if (r.late) skip(origin + r.p);
-      else settle({ ...r, key: origin + r.p, note: '', shell: isShell(r.body) || !r.body.trim() });
+      if (r.late) { skip(origin + r.p); continue; }
+      const to = r.to && new URL(r.to), away = !!to && to.origin !== origin;
+      settle({ ...r, key: origin + r.p, note: away ? ` [redirected ${to.href}]` : '', src: away && to.href,
+        offsite: away && !SITES.includes(to.host), elsewhere: away, shell: isShell(r.body) || !r.body.trim() });
     }
   }
 
