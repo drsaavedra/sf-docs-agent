@@ -1101,6 +1101,14 @@ test('a Chromium that will not start skips only the pages it had to render, and 
   assert.match(r.out, /^fetched 1, 200 1, .*not fetched 2 \(no browser\)/m, r.out);
 });
 
+test('exit 3 for a Chromium that will not start survives a later failure in the same run', () => {
+  const idx = '/apex/Help_SiteMapIndexExternal?producttype=ai', a = `${ATLAS}/a.htm`;
+  const r = fetched({ raw: { [idx]: '<sitemapindex><sitemap><loc>https://example.com/a.xml</loc></sitemap></sitemapindex>' },
+    pages: { [a]: { text: 'A' } }, env: { NO_LAUNCH: '1' } }, '--terms', 'flow', `https://help.salesforce.com${idx}`, a);
+  assert.match(r.out, /no sitemap on a doc site/, r.out);
+  assert.equal(r.code, 3, r.out + r.err);
+});
+
 test('Chromium starts once, however many pages need rendering', () => {
   const a = `${ATLAS}/a.htm`, b = `${ATLAS}/b.htm`;
   const r = fetched({ raw: { [PAGE_MD]: '# Page' }, pages: { [a]: { text: 'A text.' }, [b]: { text: 'B text.' } } }, PAGE_MD, a, b);

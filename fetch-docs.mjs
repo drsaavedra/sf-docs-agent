@@ -206,7 +206,7 @@ const expand = f => {
   // Off-site sitemaps are refused here, as the child would refuse them, so any child exit but 0 is a failure.
   const on = u => { const x = parse(u); return x && SITES.includes(x.host); }, locs = all.filter(on);
   for (const u of all.filter(u => !on(u))) console.log(`refused ${u}: not an official doc site`);
-  if (!locs.length) { process.exitCode = 1; return console.log(`\n== ${slash(relative(out, f))}\nno sitemap on a doc site`); }
+  if (!locs.length) { process.exitCode ||= 1; return console.log(`\n== ${slash(relative(out, f))}\nno sitemap on a doc site`); }
   const left = Math.max(0, Math.floor((deadline - Date.now()) / 1000)), budget = deadline === Infinity ? [] : ['--budget', String(left)];
   // The budget only stops new fetches; the kill ends a hung one 60 s after the budget.
   const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--out', out, ...budget, '--terms', terms.join(','), '--expanded', ...locs],
@@ -238,7 +238,7 @@ const expand = f => {
   // A spawn error, a signal or a full buffer leaves status null: say so, or a cut-off run reads as no match.
   if (r.error || r.signal || r.status) {
     console.log(`sitemap run failed: ${r.error?.code || r.signal || `exit ${r.status}`}; the matches above may be incomplete`);
-    process.exitCode = r.status || 1;
+    process.exitCode ||= r.status || 1;
   }
 };
 // llms.txt and llms-<product>.txt, not a page whose cached name starts with llms (llms-overview.html.txt).
@@ -729,7 +729,7 @@ try {
   for (const [g, k] of sameAs) console.log(`same ${g} as ${shown.get(k) ?? shown.get(asked.get(k)?.href) ?? skippedAs.get(k) ?? skippedAs.get(asked.get(k)?.href) ?? k}`);
   const late = skippedAs.size;
   console.log(`fetched ${urls.length - late}, 200 ${ok}, unique bodies ${seen.size}${refused.length ? `, refused ${refused.length}` : ''}${Object.entries(skippedWhy).map(([why, n]) => `, not fetched ${n} (${why})`).join('')}, out ${slash(out)}`);
-  if (!urls.length && refused.length) process.exitCode = 1; // nothing on a doc site was asked for
+  if (!urls.length && refused.length) process.exitCode ||= 1; // nothing on a doc site was asked for
   // Every page is fetched: close the browser now, or it idles beside a sitemap child run's own browser.
   // A close that fails (Chromium crashed) must not cost the matches: every page is already saved.
   try { await browser.close(); } catch (e) { console.error(`browser close failed: ${e.message.split('\n')[0]}`); }
