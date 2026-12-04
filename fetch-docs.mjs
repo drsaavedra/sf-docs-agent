@@ -559,8 +559,8 @@ const skip = (key, why = 'time limit') => {
 for (const u of urls.filter(isFresh)) { const r = fromCache(u); if (r) emit(r); else fresh.set(u.href, false); }
 
 let browser = { close() {} };
-// Chromium starts only for a page that must be rendered: a call of .md, .txt and sitemap URLs never opens it.
-// A launch that fails is reported once and exits 3 at the end, so the raw pages already read still print in full.
+// Chromium starts only for a page that must be rendered. A failed launch is reported once and exits 3 at the end,
+// so the raw pages already read still print in full.
 let noBrowser = false;
 const launch = async () => {
   if (browser.newPage) return true;
@@ -604,9 +604,8 @@ try {
     if (c) emit(c); else rendered.push(u);
   };
 
-  // Raw: plain Node fetch, five in flight a host. The doc sites serve .md, .txt and sitemaps to it (they refused it
-  // in October 2026, hence the old in-browser fetch). A 403 on a URL asked as .md is reported; a twin's falls back
-  // to rendering the page as given, as any failed twin does.
+  // Raw: Node fetch, five in flight a host (the sites refused it in October 2026). A 403 on a URL asked as .md is
+  // reported; a twin's falls back to rendering the page as given, as any failed twin does.
   for (const origin of new Set(raw.map(u => u.origin))) {
     const paths = raw.filter(u => u.origin === origin).map(u => u.pathname + u.search), got = [];
     // A host that never answered and cannot be reached fails its queued paths at once, not one timeout each.

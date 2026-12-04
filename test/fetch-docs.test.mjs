@@ -21,7 +21,8 @@ const run = (out, ...args) => {
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
 // A fresh fetch offline: the script's copy beside a stub playwright-core. pages: URL -> { text, links, status, sel, to, first, navErr }
-// (first: URL before the render; text: a string, or one per poll, the last repeating); raw: path -> body or { status, body }; twin: path -> { status, body } or { reject }; seed: cache file -> age in minutes.
+// (first: URL before the render; text: a string, or one per poll, the last repeating); raw and twin: path -> body or { status, body, to (final URL), down (code, every call), timeouts, fails, lateFails
+// (calls that throw), wait (ms) }; seed: cache file -> age in minutes. env.NO_LAUNCH makes Chromium fail to start.
 const STUB = `const { pages = {}, raw = {}, twin = {} } = JSON.parse(process.env.STUB), now = Date.now;
 let skew = 0; // waits advance the clock, so a 20 s render cap costs nothing
 Date.now = () => now() + skew;
