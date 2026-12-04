@@ -127,8 +127,8 @@ if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[
   if (!Number.isInteger(conc) || conc < 1 || only?.some(n => !bank.some(q => q.n === n))) { console.error('--conc must be a whole number from 1, and --only must name questions in evals/questions.json'); process.exit(2); }
   const agentFile = [resolve('.claude/agents/sf-docs.md'), join(config, 'agents/sf-docs.md')].find(existsSync);
   const agent = agentFile ? readFileSync(agentFile, 'utf8') : '', guard = guardOf(agent, config);
-  if (!guard || !existsSync(guard)) { console.error(`no installed sf-docs agent with a guard under ${config}: run npx sf-docs-agent first`); process.exit(2); }
-  if (!guardRefuses(guard)) { console.error('the installed agent is older than 0.1.5 and cannot check quotes: run npx sf-docs-agent'); process.exit(2); }
+  if (!guard || !existsSync(guard)) { console.error(`no installed sf-docs agent with a guard under ${config}: run npx github:drsaavedra/sf-docs-agent first`); process.exit(2); }
+  if (!guardRefuses(guard)) { console.error('the installed agent is older than 0.1.5 and cannot check quotes: run npx github:drsaavedra/sf-docs-agent'); process.exit(2); }
   if (spawnSync('claude', ['--version'], { env: process.env }).status !== 0) { console.error('claude is not on the PATH'); process.exit(2); }
   if (flags.cold) rmSync(join(dirname(guard), 'cache'), { recursive: true, force: true }); // only pages, refetched on demand
 

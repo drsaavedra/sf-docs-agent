@@ -2,7 +2,7 @@
 
 **Read the docs, keep your context.** A Claude Code agent that reads the official Salesforce docs for you and returns just the lines that answer, each with its official URL.
 
-[![npm](https://img.shields.io/npm/v/sf-docs-agent)](https://www.npmjs.com/package/sf-docs-agent)
+[![release](https://img.shields.io/github/v/release/drsaavedra/sf-docs-agent)](https://github.com/drsaavedra/sf-docs-agent/releases)
 
 **The model picks the lines, a script copies them** word for word from the official page · **No third-party API**: pages come straight from Salesforce's sites to your machine · **83% fewer tokens** added to your session than Salesforce's own docs skill
 
@@ -25,7 +25,7 @@ I built this because every docs lookup was dumping whole pages into my Claude Co
 Needs Node 22+ and Claude Code.
 
 ```
-npx sf-docs-agent
+npx github:drsaavedra/sf-docs-agent
 ```
 
 Then start a new Claude Code session. The agent is listed as `sf-docs`. Add `--project` to install it for the current project only. Claude Code then runs the agent's hook only in a folder you trust: in one you have not trusted, for example under `claude -p`, the agent runs without it.
@@ -36,7 +36,7 @@ Then start a new Claude Code session. The agent is listed as `sf-docs`. Add `--p
 - **Headless browser:** some sites have no `.md` copy of their pages, so the agent opens them in a headless browser. The installer asks before it downloads Chromium (about 200 MB). Pass `--yes` to skip the question.
 - **Linux:** also run `node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sf-docs/node_modules/playwright-core/cli.js" install-deps chromium` once.
 - **Company network:** pages with a `.md` copy load through Node `fetch`, which ignores your system proxy and certificate store (the headless browser uses both). Behind a proxy, set `NODE_USE_ENV_PROXY=1` beside your `HTTPS_PROXY` (Node 22.21+ or 24+). If your network re-signs HTTPS with a company certificate, set `NODE_EXTRA_CA_CERTS` to that certificate's PEM file. Set both in your Claude Code `settings.json`, as for the cache.
-- **Update:** `npx sf-docs-agent@latest`
+- **Update:** run the same command again. It installs the latest `main`; add `#v0.2.0` to the end to pin a release.
 - **Remove:** delete `~/.claude/agents/sf-docs.md` (or `.claude/agents/sf-docs.md` in the project), then `~/.claude/sf-docs/` once no project uses it. Chromium stays in Playwright's cache (`~/Library/Caches/ms-playwright` on macOS, `~/.cache/ms-playwright` on Linux); delete that too if nothing else uses Playwright.
 - **Cache:** pages stay cached for 24 hours. Set `SF_DOCS_CACHE_HOURS` in your Claude Code `settings.json` to change it (`0` fetches every time).
 
@@ -139,11 +139,11 @@ sed 's|${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sf-docs|'"$PWD"'|g' agents/sf-docs.md
 npm test
 ```
 
-On Linux, add `--with-deps` to the Chromium line. `agents/sf-docs.md` names its script and cache as `"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sf-docs"`, the folder that `npx sf-docs-agent` installs. The shell expands that path when the agent runs. The `sed` line writes your copy with your clone's path. Run it again after you edit the agent.
+On Linux, add `--with-deps` to the Chromium line. `agents/sf-docs.md` names its script and cache as `"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sf-docs"`, the folder that the installer writes. The shell expands that path when the agent runs. The `sed` line writes your copy with your clone's path. Run it again after you edit the agent.
 
 **Eval:** `node evals/run.mjs --cold` asks your installed agent the 20 regression questions in [evals/questions.json](evals/questions.json) and grades each report. The agent's guard checks every quote against the cached page, and a model with no tools judges the answer against the key. It takes about 5 minutes and $1.30 on Sonnet, and runs on your own Claude Code login, so it is on demand rather than in CI. Run it from a folder that config has trusted, since the agent's hook does not fire in an untrusted one, and on a plan with auto mode, which the agent's calls run under. `--only 5,10` runs a few questions, `--judge` picks the grading model, and `--config` points at another Claude config dir: use a clean one for numbers you will compare, since your own rules and plugins load otherwise. It needs macOS or Linux, and exits 1 if any question is not right. An outage or a stale key counts as could not run, not as a wrong answer. `--cold` empties the agent's page cache first. Reports land in `evals/results/`.
 
-**Release:** open a PR that only bumps the version (`npm version patch --no-git-tag-version`, which changes `package.json` and `package-lock.json`). Merging it runs [`release.yml`](.github/workflows/release.yml): the tests, an install of the packed tarball, `npm publish` through npm trusted publishing (no token), a check that npm holds the tarball that was tested, then the `v<version>` tag and GitHub Release.
+**Release:** open a PR that only bumps the version (`npm version patch --no-git-tag-version`, which changes `package.json` and `package-lock.json`). Merging it runs [`release.yml`](.github/workflows/release.yml), which tags the merge commit `v<version>` and creates its GitHub Release. Nothing is published to npm: the installer runs from this repo.
 
 ## License
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npx sf-docs-agent [--project] [--yes]: install the sf-docs subagent for Claude Code.
+// npx github:drsaavedra/sf-docs-agent [--project] [--yes]: install the sf-docs subagent for Claude Code.
 // The runtime (script, playwright-core, cache home) is always user-level; only the agent file follows the scope.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync, execSync } from 'node:child_process';
