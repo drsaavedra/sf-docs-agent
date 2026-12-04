@@ -1,7 +1,7 @@
 {
   "https://developer.salesforce.com/docs/llms.txt": {
     "status": 200,
-    "chars": 16965,
+    "chars": 16822,
     "kinds": "",
     "saved": true,
     "indexes": [
@@ -52,7 +52,6 @@
       "/docs/llms-platform-obj-meta-tool.txt",
       "/docs/llms-platform-pkg-exchange.txt",
       "/docs/llms-platform.txt",
-      "/docs/llms-product-docs.txt",
       "/docs/llms-revenue-cloud.txt",
       "/docs/llms-sales-cloud.txt",
       "/docs/llms-salesforce-functions.txt",
@@ -62,19 +61,18 @@
       "/docs/llms-service-cloud.txt"
     ]
   },
-  "https://developer.salesforce.com/docs/llms-product-docs.txt": {
+  "https://developer.salesforce.com/docs/llms-connect-rest.txt": {
     "status": 200,
-    "chars": 1914814,
+    "chars": 15564,
     "kinds": "",
     "saved": true,
     "guides": [
-      "/docs/atlas.en-us.apexcode.meta",
-      "/docs/atlas.en-us.apexref.meta",
-      "/docs/atlas.en-us.api_meta.meta",
-      "/docs/atlas.en-us.api_tooling.meta",
-      "/docs/atlas.en-us.integration_patterns_and_practices.meta",
-      "/docs/atlas.en-us.mobile_sdk.meta",
-      "/docs/atlas.en-us.object_reference.meta"
+      "/docs/platform/connect-rest-api/guide",
+      "/docs/platform/connect-rest-api/references",
+      "/docs/platform/crm-analytics/guide",
+      "/docs/platform/data-prep-recipe/guide",
+      "/docs/platform/einstein-discovery/guide",
+      "/docs/platform/user-interface/guide"
     ]
   },
   "https://developer.salesforce.com/docs/llms-platform.txt": {
@@ -134,7 +132,7 @@
   },
   "https://developer.salesforce.com/docs/llms-platform-obj-meta-tool.txt": {
     "status": 200,
-    "chars": 442659,
+    "chars": 467800,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -173,7 +171,7 @@
   },
   "https://architect.salesforce.com/llms.txt": {
     "status": 200,
-    "chars": 46364,
+    "chars": 47372,
     "kinds": "",
     "saved": true
   },
@@ -185,7 +183,7 @@
   },
   "https://architect.salesforce.com/diagrams": {
     "status": 200,
-    "chars": 9644,
+    "chars": 10514,
     "kinds": "",
     "saved": true
   },
@@ -198,7 +196,7 @@
   },
   "https://help.salesforce.com/apex/Help_SiteMapExternal?page=1&producttype=ai": {
     "status": 200,
-    "chars": 297978,
+    "chars": 295457,
     "kinds": "",
     "saved": true
   },
@@ -216,7 +214,7 @@
   },
   "https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-baskets?meta=getBasket": {
     "status": 200,
-    "chars": 14820,
+    "chars": 15284,
     "kinds": "doc-amf-reference",
     "saved": true
   },
@@ -272,14 +270,14 @@
     "chars": 7055,
     "kinds": ".slds-text-longform",
     "saved": true,
-    "links": 1407
+    "links": 1411
   },
   "https://help.salesforce.com/s/articleView?id=001096524&type=1": {
     "status": 200,
     "chars": 2876,
     "kinds": "div.container:has(.article-content)",
     "saved": true,
-    "links": 8
+    "links": 10
   },
   "https://help.salesforce.com/s/articleView?id=sf.ev_relay_intro.htm&type=5": {
     "status": 200,
@@ -287,11 +285,11 @@
     "kinds": ".slds-text-longform redirected",
     "saved": true,
     "to": "https://help.salesforce.com/s/articleView?id=platform.ev_relay_intro.htm&type=5",
-    "links": 1144
+    "links": 1142
   },
   "https://help.salesforce.com/s/articleView?id=platform.no_such_article_xyz.htm&type=5": {
     "status": 200,
-    "chars": 1259,
+    "chars": 1232,
     "kinds": "body",
     "saved": false
   },
@@ -309,7 +307,7 @@
   },
   "https://developer.salesforce.com/docs/atlas.en-us.integration_patterns_and_practices.meta/integration_patterns_and_practices/integ_pat_intro_overview.htm": {
     "status": 200,
-    "chars": 152098,
+    "chars": 152291,
     "kinds": "twin redirected redirected",
     "saved": false,
     "to": "https://architect.salesforce.com/docs/architect/fundamentals/guide/integration-patterns"
@@ -329,7 +327,7 @@
   },
   "https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-baskets": {
     "status": 200,
-    "chars": 8634,
+    "chars": 8707,
     "kinds": "doc-amf-reference",
     "saved": true
   },
@@ -347,7 +345,7 @@
   },
   "https://architect.salesforce.com/well-architected/trusted/secure": {
     "status": 200,
-    "chars": 15493,
+    "chars": 15409,
     "kinds": "twin redirected redirected",
     "saved": false,
     "to": "https://architect.salesforce.com/"
@@ -363,7 +361,7 @@
   },
   "https://developer.salesforce.com/docs/llms-agentforce-coworker.txt": {
     "status": 200,
-    "chars": 5524,
+    "chars": 6655,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -372,7 +370,7 @@
   },
   "https://developer.salesforce.com/docs/llms-agentforce-operations.txt": {
     "status": 200,
-    "chars": 611,
+    "chars": 572,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -452,7 +450,7 @@
   },
   "https://developer.salesforce.com/docs/llms-code-analyzer.txt": {
     "status": 200,
-    "chars": 10433,
+    "chars": 10564,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -461,7 +459,7 @@
   },
   "https://developer.salesforce.com/docs/llms-commerce-cloud.txt": {
     "status": 200,
-    "chars": 919334,
+    "chars": 921469,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -488,20 +486,6 @@
       "/docs/commerce/sfra/guide"
     ]
   },
-  "https://developer.salesforce.com/docs/llms-connect-rest.txt": {
-    "status": 200,
-    "chars": 15564,
-    "kinds": "",
-    "saved": true,
-    "guides": [
-      "/docs/platform/connect-rest-api/guide",
-      "/docs/platform/connect-rest-api/references",
-      "/docs/platform/crm-analytics/guide",
-      "/docs/platform/data-prep-recipe/guide",
-      "/docs/platform/einstein-discovery/guide",
-      "/docs/platform/user-interface/guide"
-    ]
-  },
   "https://developer.salesforce.com/docs/llms-data-ae.txt": {
     "status": 200,
     "chars": 7285,
@@ -517,12 +501,13 @@
   },
   "https://developer.salesforce.com/docs/llms-data-cloud.txt": {
     "status": 200,
-    "chars": 626125,
+    "chars": 638602,
     "kinds": "",
     "saved": true,
     "guides": [
       "/docs/data/agentic-memory-context/guide",
       "/docs/data/agentic-memory-context/references",
+      "/docs/data/clean-rooms-implementation/guide",
       "/docs/data/connectapi/guide",
       "/docs/data/data-cloud-code-ext-cli-reference/guide",
       "/docs/data/data-cloud-code-ext/guide",
@@ -548,7 +533,7 @@
   },
   "https://developer.salesforce.com/docs/llms-diagrams.txt": {
     "status": 200,
-    "chars": 33953,
+    "chars": 34800,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -585,7 +570,7 @@
   },
   "https://developer.salesforce.com/docs/llms-genai.txt": {
     "status": 200,
-    "chars": 48955,
+    "chars": 49092,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -635,7 +620,7 @@
   },
   "https://developer.salesforce.com/docs/llms-industries-core.txt": {
     "status": 200,
-    "chars": 134099,
+    "chars": 134615,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -657,7 +642,7 @@
   },
   "https://developer.salesforce.com/docs/llms-industries-health.txt": {
     "status": 200,
-    "chars": 275109,
+    "chars": 275421,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -695,7 +680,7 @@
   },
   "https://developer.salesforce.com/docs/llms-industries.txt": {
     "status": 200,
-    "chars": 600713,
+    "chars": 570448,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -911,7 +896,7 @@
   },
   "https://developer.salesforce.com/docs/llms-security.txt": {
     "status": 200,
-    "chars": 27268,
+    "chars": 27753,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -930,7 +915,7 @@
   },
   "https://developer.salesforce.com/docs/llms-service-cloud.txt": {
     "status": 200,
-    "chars": 381412,
+    "chars": 381542,
     "kinds": "",
     "saved": true,
     "guides": [
