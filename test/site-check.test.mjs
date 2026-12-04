@@ -124,6 +124,7 @@ const FAKE = `import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 const out = process.argv[process.argv.indexOf('--out') + 1], url = process.argv.at(-1);
 if (existsSync(new URL('fail', import.meta.url))) { console.error('BLOCKED: no browser'); process.exit(3); }
+if (existsSync(new URL('chrome', import.meta.url))) console.error('headless Chromium did not start (x): using Google Chrome');
 mkdirSync(join(out, 'help'), { recursive: true });
 writeFileSync(join(out, 'help/a.txt.links.txt'), '/s/articleView?id=b.htm&type=5 B\\n');
 console.log('200 5000 ' + url + ' [.slds-text-longform] -> help/a.txt');`;
@@ -147,6 +148,14 @@ test('a run with no URLs starts no fetch, and the check fetches URLS plus the in
   assert.deepEqual([run([]), failure()], [{}, '']);
   assert.deepEqual(targets({ indexes: ['/docs/llms-platform.txt', '/docs/llms-x.txt'] }), [...URLS, 'https://developer.salesforce.com/docs/llms-x.txt']);
   assert.deepEqual(targets(undefined), URLS);
+});
+
+test('a run that fell back to the installed Chrome is a failure of the check, though it exits 0', async t => {
+  const { dir, run, failure } = await copy();
+  t.mock.method(console, 'error', () => {});
+  writeFileSync(join(dir, 'chrome'), '');
+  assert.equal(run([HELP])[HELP].links, 1);
+  assert.match(failure(), /^fetch-docs fell back to Google Chrome: headless Chromium did not start \(x\): using Google Chrome$/);
 });
 
 test('a later run that fetches cleanly drops the failure the first one recorded', async t => {

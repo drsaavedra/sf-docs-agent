@@ -87,6 +87,8 @@ export const run = urls => {
     // Name the cause: a BLOCKED or Error line, else the last line, since warnings can come before a crash.
     const errs = (r.error?.message || r.stderr || '').trim().split('\n');
     if (r.error || r.status !== 0) broke = `fetch-docs exit ${r.status ?? r.signal}: ${errs.find(l => /^(BLOCKED|\w*Error)/.test(l)) ?? errs.at(-1)}`;
+    // The check measures the downloaded shell: a run that fell back to the installed Chrome did not measure it.
+    else if (errs.some(l => /using Google Chrome$/.test(l))) broke = `fetch-docs fell back to Google Chrome: ${errs.find(l => /using Google Chrome$/.test(l))}`;
     return parse(urls, r.stdout ?? '', out);
   } finally { rmSync(out, { recursive: true, force: true }); }
 };
@@ -203,6 +205,6 @@ const { now, bad } = await retry(base, first, urls, run, ms => new Promise(r => 
 console.log(bad.length
   ? [`## ${bad.length} of ${urls.length} doc pages changed`, '', ...(broke ? [`The fetch itself failed, so a site change is not certain: ${broke}`, ''] : []), ...bad.flatMap(u => { const d = moved(base[u], now[u]);
     return [`- ${u}`, `  - was: \`${show(base[u], 'not in baseline.json: run --update')}\``, `  - now: \`${show(now[u], 'no result line')}\``, ...(d ? [`  - moved: \`${d}\``] : [])]; })].join('\n')
-  : `All ${urls.length} doc pages read as in the baseline.`);
-process.exit(bad.length ? 1 : 0);
+  : `All ${urls.length} doc pages read as in the baseline${broke ? `, but the check did not run as meant: ${broke}` : '.'}`);
+process.exit(bad.length || broke ? 1 : 0);
 }
