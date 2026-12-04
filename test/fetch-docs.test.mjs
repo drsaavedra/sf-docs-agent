@@ -26,7 +26,8 @@ const STUB = `const { pages = {}, raw = {}, twin = {} } = JSON.parse(process.env
 let skew = 0; // waits advance the clock, so a 20 s render cap costs nothing
 Date.now = () => now() + skew;
 // Raw URLs go through Node's fetch: answer them from raw, keyed by path and query.
-globalThis.fetch = async u => { const { pathname, search } = new URL(u), v = raw[pathname + search];
+globalThis.fetch = async u => { const { pathname, search } = new URL(u), k = pathname + search, v = raw[k] ?? twin[k];
+  if (k in twin) console.error('twin read');
   const o = typeof v === 'object' ? v : { status: 200, body: v };
   if (o.down) throw Object.assign(new TypeError('fetch failed'), { cause: { code: o.down } });
   if (o.timeouts-- > 0) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
@@ -37,7 +38,6 @@ export const chromium = { launch: async () => { console.error('launched'); if (p
   url: () => (!seen && pages[at]?.first) || pages[at]?.to || at,
   waitForTimeout: async ms => { skew += ms; }, close: async () => {},
   evaluate: async (f, a) => {
-    if (typeof a === 'string') { console.error('twin read'); if (twin[a].reject) throw new Error(twin[a].reject); return twin[a]; }
     console.error('rendered'); seen = true;
     const t = pages[at].text, n = pages[at].n = (pages[at].n ?? -1) + 1;
     return { sel: pages[at].sel ?? 'div.body', text: Array.isArray(t) ? t[Math.min(n, t.length - 1)] : t, links: pages[at].links ?? '', pending: 0 };
@@ -757,8 +757,8 @@ test('a twin that fails at load does not stop the read of the page the render en
   assert.match(readFileSync(atlasFile(r, 'old'), 'utf8'), /The twin text\./, r.out);
 });
 
-test('a twin read that rejects, or times out in the page, keeps the rendered text and says why', () => {
-  for (const [tw, why] of [[{ reject: 'context destroyed' }, 'context destroyed'], [{ why: 'TimeoutError' }, 'TimeoutError']]) {
+test('a twin read that fails, or times out, keeps the rendered text and says why', () => {
+  for (const [tw, why] of [[{ down: 'ECONNRESET' }, 'ECONNRESET'], [{ timeouts: 1 }, 'TimeoutError']]) {
     const r = fetched({ pages: { [`${ATLAS}/old.htm`]: { text: 'The rendered topic text.', to: MOVED } }, twin: { [MOVED_MD]: tw } }, `${ATLAS}/old.htm`);
     assert.match(r.out, new RegExp(`\\[twin failed: ${why}\\]`), r.out + r.err);
     assert.match(readFileSync(atlasFile(r, 'old'), 'utf8'), /The rendered topic text\./);

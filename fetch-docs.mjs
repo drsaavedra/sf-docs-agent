@@ -671,10 +671,9 @@ try {
       if (!moved || moved.href !== tried) failed = ''; // a note from load does not describe a page the render ended on
       if (!moved || noTwin(moved) || moved.href === tried) return false;
       tried = moved.href;
-      // 15 s, not RAW_TIMEOUT_MS: a rendered page's budget has to hold this read, once per URL it ends on.
-      const tw = await page.evaluate(p => fetch(p, { signal: AbortSignal.timeout(15000) })
-        .then(async r => ({ status: r.status, body: await r.text() })).catch(e => ({ why: e.name })), moved.pathname)
-        .catch(e => ({ why: e.message.split('\n')[0] }));
+      // Node fetch, as raw reads are. 15 s, not RAW_TIMEOUT_MS: a rendered page's budget has to hold this read.
+      const tw = await fetch(moved.href, { signal: AbortSignal.timeout(15000) })
+        .then(async r => ({ status: r.status, body: await r.text() })).catch(e => ({ why: e.cause?.code || e.name }));
       const gone = !tw.why && missingTwin(tw.status, tw.body);
       if (gone) markMissing(moved);
       if (!tw.why && !gone && tw.status === 200) {
