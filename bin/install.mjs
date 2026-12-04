@@ -39,7 +39,8 @@ const cli = join(runtime, 'node_modules/playwright-core/cli.js');
 const starts = async channel => {
   try {
     const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright-core/index.mjs')).href);
-    await (await chromium.launch({ headless: true, timeout: 30000, channel })).close();
+    // The shell keeps Playwright's 180 s: a slow first launch (a malware scan) is not a missing browser.
+    await (await chromium.launch({ headless: true, channel, ...(channel && { timeout: 60000 }) })).close();
     return true;
   } catch { return false; } // launch failing is the signal that the browser is missing
 };

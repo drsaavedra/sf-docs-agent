@@ -34,7 +34,8 @@ globalThis.fetch = async u => { const { pathname, search } = new URL(u), k = pat
   if (o.timeouts-- > 0) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
   if (o.lateFails-- > 0) { skew += 1e9; throw new TypeError('fetch failed'); } // fails after the budget ran out
   if (o.fails-- > 0) throw new TypeError('fetch failed'); return { status: o.status, url: o.to ?? u, text: async () => o.body }; };
-export const chromium = { launch: async (o = {}) => { console.error('launched ' + (o.channel ?? 'shell') + (o.timeout > 0 && o.timeout <= 30000 ? '' : ' (no launch timeout)'));
+export const chromium = { launch: async (o = {}) => { console.error('launched ' + (o.channel ?? 'shell') + (o.channel && !(o.timeout > 0 && o.timeout <= 60000) ? ' (no launch timeout)' : ''));
+  if (process.env.SLOW_LAUNCH) skew += 1e9;
   if (process.env.NO_LAUNCH || (process.env.NO_SHELL && !o.channel)) throw new Error('no chromium'); return { close: async () => {}, newPage: async () => { let at = '', seen = false; return {
   goto: async u => { at = u; if (pages[u]?.navErr) throw new Error(pages[u].navErr); return { status: () => pages[u]?.status ?? 200 }; },
   url: () => (!seen && pages[at]?.first) || pages[at]?.to || at,
@@ -1131,6 +1132,13 @@ test('Chromium starts once, however many pages need rendering', () => {
   const a = `${ATLAS}/a.htm`, b = `${ATLAS}/b.htm`;
   const r = fetched({ raw: { [PAGE_MD]: '# Page' }, pages: { [a]: { text: 'A text.' }, [b]: { text: 'B text.' } } }, PAGE_MD, a, b);
   assert.equal(r.err.match(/launched/g)?.length, 1, r.err);
+});
+
+test('a page whose browser launch used up the budget is not fetched, as at the time limit', () => {
+  const a = `${ATLAS}/a.htm`;
+  const r = fetched({ pages: { [a]: { text: 'A text.' } }, env: { SLOW_LAUNCH: '1' } }, '--budget', '60', a);
+  assert.match(r.out, /^not fetched \(time limit\) https:\/\/developer\.salesforce\.com\/docs\/atlas\.en-us\.api_meta\.meta\/api_meta\/a\.htm$/m, r.out);
+  assert.doesNotMatch(r.err, /rendered/, r.err);
 });
 
 test('with no headless shell, Chrome starts once for every page, and a failed pair is not retried', () => {

@@ -567,12 +567,13 @@ let noBrowser = false;
 const launch = async () => {
   if (browser.newPage) return true;
   if (noBrowser) return false;
-  // 30 s a launch, not Playwright's 180 s: two launches in a row must still leave the budget its pages.
-  try { browser = await chromium.launch({ headless: true, timeout: 30000 }); return true; }
+  try { browser = await chromium.launch({ headless: true }); return true; }
   catch (e) {
     // No usable headless shell: the Google Chrome already installed runs headless the same way.
     const shell = e.message.split('\n')[0];
-    try { browser = await chromium.launch({ headless: true, timeout: 30000, channel: 'chrome' }); console.error(`headless Chromium did not start (${shell}): using Google Chrome`); return true; }
+    // The fallback may not run past the budget: at most 60 s, or what is left of the budget if less.
+    const timeout = Math.max(1000, Math.min(60000, deadline - Date.now()));
+    try { browser = await chromium.launch({ headless: true, timeout, channel: 'chrome' }); console.error(`headless Chromium did not start (${shell}): using Google Chrome`); return true; }
     catch (c) { console.error(`BLOCKED: headless Chromium did not start: ${shell}\nGoogle Chrome did not start either: ${c.message.split('\n')[0]}`); }
     noBrowser = true;
     // The exact command, not "reinstall": a reinstall without a terminal skips the browser again.
@@ -649,6 +650,7 @@ try {
     const unfilled = why => spec.forEach(r => emit({ ...r, fallback: true, note: `${r.note} [nospec: ${why}]` }));
     if (Date.now() >= deadline) { if (spec) unfilled('time limit'); else skip(u.href); continue; }
     if (!await launch()) { if (spec) unfilled('no browser'); else skip(u.href, 'no browser'); continue; }
+    if (Date.now() >= deadline) { if (spec) unfilled('time limit'); else skip(u.href); continue; } // the launch used it up
     const page = await browser.newPage();
     let navErr = '';
     const nav = await page.goto(u.href, { waitUntil: 'load', timeout: 45000 }).catch(e => { navErr = e.message.split('\n')[0]; return null; });
