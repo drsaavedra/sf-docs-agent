@@ -1076,15 +1076,22 @@ test('a host that cannot be reached fails its queued raw paths without fetching 
 
 test('a host that answered once is not marked down by a later connect error', () => {
   const ps = Array.from({ length: 7 }, (_, i) => `/docs/a/b/c/p${i}.md`);
-  const raw = Object.fromEntries(ps.map((p, i) => [p, i > 0 && i < 6 ? { down: 'UND_ERR_CONNECT_TIMEOUT', wait: 20 } : `# Reachable ${i}`]));
+  const raw = Object.fromEntries(ps.map((p, i) => [p, i > 0 && i < 6 ? { down: 'ECONNREFUSED', wait: 20 } : `# Reachable ${i}`]));
   const r = fetched({ raw }, ...ps.map(p => `${DEV}${p}`));
   assert.match(r.out, /^200 \d+ \/docs\/a\/b\/c\/p6\.md -> /m, r.out);
 });
 
-test('a twin on a host that is down is reported, not rendered', () => {
+test('a twin Node fetch cannot reach falls back to the render, which may use another route (a proxy)', () => {
   const r = fetched({ raw: { [PAGE_MD]: { down: 'ENOTFOUND' } }, pages: { [PAGE]: { text: 'The rendered page text.' } } }, PAGE);
-  assert.match(r.out, /^0 \d+ \/docs\/a\/b\/c\/page\.md error: ENOTFOUND/m, r.out);
-  assert.doesNotMatch(r.err, /launched|rendered/, r.err);
+  assert.match(r.err, /rendered/, r.err);
+  assert.match(readFileSync(join(r.cache, DEV, `${PAGE_MD.replace('.md', '.html')}.txt`), 'utf8'), /The rendered page text\./);
+});
+
+test('connect timeouts never mark a host down: its queued paths are still fetched', () => {
+  const ps = Array.from({ length: 6 }, (_, i) => `/docs/a/b/c/p${i}.md`);
+  const raw = Object.fromEntries(ps.map((p, i) => [p, i < 5 ? { down: 'UND_ERR_CONNECT_TIMEOUT' } : '# Reachable']));
+  const r = fetched({ raw }, ...ps.map(p => `${DEV}${p}`));
+  assert.match(r.out, /^200 \d+ \/docs\/a\/b\/c\/p5\.md -> /m, r.out);
 });
 
 test('a raw read that hits its own time limit is not tried again', () => {
