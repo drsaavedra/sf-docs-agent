@@ -33,26 +33,22 @@ links and the padding in table rows.
 
 ## How sf-docs-agent reads each site
 
-The agent reads the `.md` copy of a page where the site publishes one. Not every Salesforce docs site does yet.
+The table of every site, and how the agent reads each one, is in the [README](https://github.com/drsaavedra/sf-docs-agent#how-sf-docs-agent-reads-each-site). The details behind it:
 
-Give the script an `.html` or bare URL for a new developer docs, architect or LDS page and it fetches the `.md` copy
-instead. The same goes for an atlas URL that now redirects to the new docs.
-
-The agent finds pages through the site's `llms.txt` index or its sitemaps.
-
-| Site | How | Where it finds pages |
-|---|---|---|
-| developer.salesforce.com, new docs | the `.md` copy Salesforce publishes | `/docs/llms.txt` and one index per product |
-| developer.salesforce.com, atlas docs that moved (Apex, Object Reference, Metadata API, Tooling API and more) | the `.md` copy of the new page (the atlas URL redirects to it, by 7 November 2026) | the product's index |
-| developer.salesforce.com, atlas docs that still render (Connect REST API) | renders the page, code samples included | the product's index |
-| developer.salesforce.com, API reference pages (`?meta=<operation>`) | renders the page | the product's index |
-| developer.salesforce.com, OpenAPI reference pages (`/references/<api>`, where UI API's atlas reference redirects) | renders the whole API as one page and drops a `#tag/.../operation/...` fragment; the operation is found by searching the saved page | the product's index |
-| developer.salesforce.com, component reference pages | the `.md` copy, with the attribute table from the rendered Specification tab | the product's index |
-| architect.salesforce.com | the `.md` copy, also for section pages and the home page (`/index.md`) | `/llms.txt` |
-| help.salesforce.com, articles and knowledge articles | renders the page | links in other docs and articles, and Help's product sitemaps |
-| admin.salesforce.com | renders the page; a topic, tag or author page gives all its post cards | `/sitemap_index.xml` and its post sitemaps |
-| lightningdesignsystem.com (SLDS 2) | the `.md` copy | the home page's link list |
-| v1.lightningdesignsystem.com (SLDS 1) | renders the page | the home page's link list |
+- Give the script an `.html` or bare URL for a new developer docs, architect or LDS page and it fetches the `.md` copy
+  instead. The same goes for an atlas URL that now redirects to the new docs.
+- Atlas guides that moved: Apex, Object Reference, Metadata API, Tooling API and more. The atlas URL redirects to the
+  new page (by 7 November 2026), and the agent reads that page's `.md` copy.
+- Connect REST API is the atlas guide that still renders. The rendered page keeps its code samples.
+- OpenAPI reference pages (`/references/<api>`, where UI API's atlas reference redirects) render the whole API as one
+  page. The agent drops a `#tag/.../operation/...` fragment and finds the operation by searching the saved page.
+- Component reference pages: the `.md` copy, with the attribute table from the rendered Specification tab.
+- architect.salesforce.com: the `.md` copy also covers section pages and the home page (`/index.md`). Pages are found
+  through `/llms.txt`.
+- help.salesforce.com: articles and knowledge articles. Pages are found through links in other docs and articles, and
+  Help's product sitemaps.
+- admin.salesforce.com: a topic, tag or author page gives all its post cards. Pages are found through
+  `/sitemap_index.xml` and its post sitemaps.
 
 ## Limitations
 
@@ -83,10 +79,11 @@ The agent finds pages through the site's `llms.txt` index or its sitemaps.
   block's line range; past that it prints only the matching lines. A list on a rendered page has no markers, so the script cannot see
   it, and there the agent can still stop a row early. On the five-of-six integration patterns case, all six came back
   in 27 of 27 runs (2026-11-03, three builds).
-- If a site starts blocking headless browsers, the agent stops and reports it. It does not try to get around the block.
-- What leaves your machine: the pages the agent fetches from those sites (and each site's `robots.txt`, which raw
-  fetches load first). No telemetry. Installing downloads `playwright-core` from npm and, if you agree, Chromium from
-  Playwright's servers.
+- If a site starts blocking the headless browser, or answers 403 to a `.md` page asked for directly, the agent stops
+  and reports it. It does not try to get around the block. A page asked as `.html` whose `.md` copy fails is rendered
+  instead, as any page with no copy is.
+- What leaves your machine: the pages the agent fetches from those sites. No telemetry. Installing downloads
+  `playwright-core` from npm and, if you agree, Chromium from Playwright's servers.
 - A `PreToolUse` hook (`guard.mjs`, named in the agent file) limits Read to the install folder. It limits Bash to the
   script and to `grep` on absolute paths in that folder. grep can use only short options, a command can have no
   unquoted wildcards or `#`, and commands can join only with `&&`. The only redirect it allows is `2>&1`. The only

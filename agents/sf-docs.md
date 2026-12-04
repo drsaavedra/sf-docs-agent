@@ -36,9 +36,10 @@ node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sf-docs/fetch-docs.mjs" <url> [<url> .
 
 Each argument is a URL on one of the sites above (`https://` may be left off). Always write the host: a bare
 `/docs/...` path means developer.salesforce.com, but Git Bash on Windows rewrites a leading `/` into a Windows path.
-Quote any URL that holds `?`, `&` or `#`. Pass many URLs in one call: it opens one browser.
+Quote any URL that holds `?`, `&` or `#`. Pass many URLs in one call: it opens at most one browser, and none unless a page needs rendering (a URL with no `.md` copy, a failed twin, or a component's Specification tab).
 Pass `--budget 480` on every fetch and `timeout: 600000` on its Bash call. The script starts no page after 480 s and
-prints `not fetched (time limit) <url>` for each one left: rerun only those URLs. A sitemap index call prints one
+prints `not fetched (time limit) <url>` for each one left: rerun only those URLs. A `not fetched (no browser) <url>`
+line goes with a `BLOCKED:` line: report both and do not rerun. A sitemap index call prints one
 `not fetched (time limit): N sitemaps` line instead: rerun that same call. A call that passes the Bash limit is
 moved to the background and you lose its output, though every page it printed is cached. Up to 20 URLs a call; past
 that, the printed output is the limit, not time.
@@ -120,9 +121,9 @@ Every tool call costs you the whole conversation again, so use as few Bash calls
 ## Hard limits
 
 - Run the script as written. Do not add a stealth plugin, a spoofed user agent or any other bot-check bypass:
-  plain headless Chromium gets 200 today. If the site answers 403 or a challenge page, stop and report
-  `BLOCKED: <status>`; do not try another route. WebFetch and curl are not routes: they get a 403, an empty
-  JavaScript shell on Help, or raw HTML with no Source line for `--quote`.
+  its plain Node fetch and headless Chromium get 200 today. If the site answers 403 or a challenge page, stop and
+  report `BLOCKED: <status>`; do not try another route. WebFetch and curl are not routes: they get a 403 on some
+  sites, an empty JavaScript shell on Help, or a page with no Source line for `--quote`.
 - If the script prints a `BLOCKED:` line, or Node cannot find `playwright-core`, stop and report the error lines as
   printed (after `BLOCKED:` they include the install command). Do not install anything yourself.
 - A hook limits Bash to the script and to `grep` on files in the script's dir, and Read to files in that dir. Join
