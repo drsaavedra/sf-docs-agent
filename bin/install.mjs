@@ -33,18 +33,16 @@ try {
   console.error('\nnpm install failed (see above). The agent was not installed. Run the same command again once npm works.');
   process.exit(1);
 }
-// The browser is the one large download, so it is never fetched without consent: ask at a terminal, take --yes in
-// scripts, and otherwise print the command. Without it the script uses an installed Google Chrome; with neither,
-// the agent reports BLOCKED at first use.
+// The browser is the one large download, so it is never fetched without consent (ask, or --yes). Without it the
+// script uses an installed Google Chrome; with neither, the agent reports BLOCKED at first use.
 const cli = join(runtime, 'node_modules/playwright-core/cli.js');
 const starts = async channel => {
   try {
     const { chromium } = await import(pathToFileURL(join(runtime, 'node_modules/playwright-core/index.mjs')).href);
-    await (await chromium.launch({ headless: true, channel })).close();
+    await (await chromium.launch({ headless: true, timeout: 30000, channel })).close();
     return true;
   } catch { return false; } // launch failing is the signal that the browser is missing
 };
-const present = await starts(), chrome = !present && await starts('chrome');
 const ask = async q => {
   if (!process.stdin.isTTY) return false;
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -52,11 +50,16 @@ const ask = async q => {
   rl.close();
   return /^y(es)?$/i.test(a.trim());
 };
-if (present) console.log('Headless Chromium is already installed.');
-else if (process.argv.includes('--yes') || await ask(`Download headless Chromium (about 200 MB)?${chrome ? ' Without it, the agent uses your Google Chrome.' : ''} [y/N] `)) {
+const yes = process.argv.includes('--yes');
+let chrome; // probed only when the answer changes what is said: never with --yes until a download fails
+if (await starts()) console.log('Headless Chromium is already installed.');
+else if (yes || await ask(`Download headless Chromium (about 200 MB)?${(chrome = await starts('chrome')) ? ' Without it, the agent uses your Google Chrome.' : ''} [y/N] `)) {
   try { execFileSync(process.execPath, [cli, 'install', '--only-shell', 'chromium'], { stdio: 'inherit' }); }
-  catch { console.error(`\nBrowser download failed (see above). Retry later with:\n  node "${cli}" install --only-shell chromium`); }
-} else if (chrome) console.log('Skipped the browser download: the agent will use your Google Chrome.');
+  catch {
+    const until = (chrome ?? await starts('chrome')) ? ' Until then, the agent uses your Google Chrome.' : '';
+    console.error(`\nBrowser download failed (see above).${until} Retry later with:\n  node "${cli}" install --only-shell chromium`);
+  }
+} else if (chrome ?? await starts('chrome')) console.log('Skipped the browser download: the agent will use your Google Chrome.');
 else console.log(`Skipped the browser download. Before first use, run:\n  node "${cli}" install --only-shell chromium`);
 
 // Copied unchanged: the agent names the runtime as "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sf-docs", which the shell
