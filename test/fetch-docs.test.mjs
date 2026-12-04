@@ -775,6 +775,13 @@ test('a twin read that redirects to another page keeps the rendered text and is 
   assert.equal(existsSync(join(r.cache, DEV, `${MOVED_MD}.missing`)), false);
 });
 
+test('a twin read redirected only to its own https or http copy is still read', () => {
+  const r = fetched({ pages: { [`${ATLAS}/old.htm`]: { text: 'Rendered.', to: MOVED } },
+    twin: { [MOVED_MD]: { status: 200, body: '# Moved\n\nThe twin text.', to: `http://${DEV}${MOVED_MD}` } } }, `${ATLAS}/old.htm`);
+  assert.match(r.out, /\[twin \//, r.out);
+  assert.doesNotMatch(r.out, /twin failed/, r.out);
+});
+
 test('a twin already marked missing is not read', () => {
   const r = fetched({ pages: { [`${ATLAS}/old.htm`]: { text: 'The rendered topic text.', to: MOVED } }, twin: { [MOVED_MD]: { status: 200, body: 'no' } }, seed: { [`developer.salesforce.com${MOVED_MD}.missing`]: 0 } }, `${ATLAS}/old.htm`);
   assert.doesNotMatch(r.err, /twin read/, r.out + r.err);

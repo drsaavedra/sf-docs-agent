@@ -605,7 +605,7 @@ try {
     if (c) emit(c); else rendered.push(u);
   };
 
-  // Raw: Node fetch, five in flight a host (the sites refused it in October 2026). A 403 on a URL asked as .md is
+  // Raw: Node fetch, five in flight a host (refused in October 2026, served since). A 403 on a URL asked as .md is
   // reported; a twin's falls back to rendering the page as given, as any failed twin does.
   for (const origin of new Set(raw.map(u => u.origin))) {
     const paths = raw.filter(u => u.origin === origin).map(u => u.pathname + u.search), got = [];
