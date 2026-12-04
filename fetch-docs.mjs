@@ -569,11 +569,11 @@ const launch = async () => {
   if (noBrowser) return false;
   try { browser = await chromium.launch({ headless: true }); return true; }
   catch (e) {
-    // No downloaded headless shell: the Google Chrome already installed runs headless the same way.
-    try { browser = await chromium.launch({ headless: true, channel: 'chrome' }); console.error('headless Chromium is not installed: using Google Chrome'); return true; }
-    catch { /* neither browser: report the first error, which names the missing download */ }
+    // No usable headless shell: the Google Chrome already installed runs headless the same way.
+    const shell = e.message.split('\n')[0];
+    try { browser = await chromium.launch({ headless: true, channel: 'chrome' }); console.error(`headless Chromium did not start (${shell}): using Google Chrome`); return true; }
+    catch (c) { console.error(`BLOCKED: headless Chromium did not start: ${shell}\nGoogle Chrome did not start either: ${c.message.split('\n')[0]}`); }
     noBrowser = true;
-    console.error(`BLOCKED: headless Chromium did not start, and no Google Chrome was found: ${e.message.split('\n')[0]}`);
     // The exact command, not "reinstall": a reinstall without a terminal skips the browser again.
     const cli = slash(join(dirname(fileURLToPath(import.meta.url)), 'node_modules/playwright-core/cli.js'));
     console.error(`Install the browser with: node "${cli}" install --only-shell chromium`);

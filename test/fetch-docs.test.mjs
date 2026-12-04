@@ -1115,6 +1115,7 @@ test('a Chromium that will not start skips only the pages it had to render, and 
   const r = fetched({ raw: { [PAGE_MD]: '# Page' }, pages: { [a]: { text: 'A' }, [b]: { text: 'B' } }, env: { NO_LAUNCH: '1' } }, PAGE_MD, a, b);
   assert.equal(r.code, 3, r.err);
   assert.equal(r.err.match(/BLOCKED: headless Chromium did not start/g)?.length, 1, r.err);
+  assert.match(r.err, /launched shell\nlaunched chrome\nBLOCKED: headless Chromium did not start: no chromium\nGoogle Chrome did not start either: no chromium\n/, r.err);
   assert.match(r.out, /^200 \d+ \/docs\/a\/b\/c\/page\.md -> /m, r.out);
   assert.match(r.out, /^not fetched \(no browser\) https:\/\/developer\.salesforce\.com\/docs\/atlas\.en-us\.api_meta\.meta\/api_meta\/b\.htm$/m, r.out);
   assert.match(r.out, /^fetched 1, 200 1, .*not fetched 2 \(no browser\)/m, r.out);
@@ -1138,7 +1139,7 @@ test('with no headless shell, the installed Google Chrome renders the page', () 
   const a = `${ATLAS}/a.htm`;
   const r = fetched({ pages: { [a]: { text: 'A text.' } }, env: { NO_SHELL: '1' } }, a);
   assert.equal(r.code, 0, r.err);
-  assert.match(r.err, /launched shell\nlaunched chrome\nheadless Chromium is not installed: using Google Chrome/, r.err);
+  assert.match(r.err, /launched shell\nlaunched chrome\nheadless Chromium did not start \(no chromium\): using Google Chrome/, r.err);
   assert.match(r.out, /^200 \d+ .*a\.htm \[div\.body\]/m, r.out);
 });
 
