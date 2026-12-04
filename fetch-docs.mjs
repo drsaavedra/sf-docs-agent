@@ -574,11 +574,12 @@ const launch = async () => {
     // The fallback may not run past the budget: at most 60 s, or what is left of the budget if less.
     const timeout = Math.max(1000, Math.min(60000, deadline - Date.now()));
     try { browser = await chromium.launch({ headless: true, timeout, channel: 'chrome' }); console.error(`headless Chromium did not start (${shell}): using Google Chrome`); return true; }
-    catch (c) { console.error(`BLOCKED: headless Chromium did not start: ${shell}\nGoogle Chrome did not start either: ${c.message.split('\n')[0]}`); }
+    catch (c) { console.error(`BLOCKED: headless Chromium did not start: ${shell}; Google Chrome did not start either: ${c.message.split('\n')[0]}`); }
     noBrowser = true;
     // The exact command, not "reinstall": a reinstall without a terminal skips the browser again.
     const cli = slash(join(dirname(fileURLToPath(import.meta.url)), 'node_modules/playwright-core/cli.js'));
-    console.error(`Install the browser with: node "${cli}" install --only-shell chromium`);
+    // Only a missing download needs the install line; an installed shell that fails may still lack Linux libraries.
+    if (/Executable doesn't exist/.test(shell)) console.error(`Install the browser with: node "${cli}" install --only-shell chromium`);
     console.error(`On Linux, also run once: node "${cli}" install-deps chromium`);
     fail(3);
     return false;

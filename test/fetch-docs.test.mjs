@@ -36,7 +36,7 @@ globalThis.fetch = async u => { const { pathname, search } = new URL(u), k = pat
   if (o.fails-- > 0) throw new TypeError('fetch failed'); return { status: o.status, url: o.to ?? u, text: async () => o.body }; };
 export const chromium = { launch: async (o = {}) => { console.error('launched ' + (o.channel ?? 'shell') + (o.channel && !(o.timeout > 0 && o.timeout <= 60000) ? ' (no launch timeout)' : ''));
   if (process.env.SLOW_LAUNCH) skew += 1e9;
-  if (process.env.NO_LAUNCH || (process.env.NO_SHELL && !o.channel)) throw new Error('no chromium'); return { close: async () => {}, newPage: async () => { let at = '', seen = false; return {
+  if (process.env.NO_LAUNCH || (process.env.NO_SHELL && !o.channel)) throw new Error(!o.channel && process.env.NO_LAUNCH === 'missing' ? "Executable doesn't exist at /x" : 'no chromium'); return { close: async () => {}, newPage: async () => { let at = '', seen = false; return {
   goto: async u => { at = u; if (pages[u]?.navErr) throw new Error(pages[u].navErr); return { status: () => pages[u]?.status ?? 200 }; },
   url: () => (!seen && pages[at]?.first) || pages[at]?.to || at,
   waitForTimeout: async ms => { skew += ms; }, close: async () => {},
@@ -1114,7 +1114,10 @@ test('a Chromium that will not start skips only the pages it had to render, and 
   const r = fetched({ raw: { [PAGE_MD]: '# Page' }, pages: { [a]: { text: 'A' }, [b]: { text: 'B' } }, env: { NO_LAUNCH: '1' } }, PAGE_MD, a, b);
   assert.equal(r.code, 3, r.err);
   assert.equal(r.err.match(/BLOCKED: headless Chromium did not start/g)?.length, 1, r.err);
-  assert.match(r.err, /launched shell\nlaunched chrome\nBLOCKED: headless Chromium did not start: no chromium\nGoogle Chrome did not start either: no chromium\n/, r.err);
+  assert.match(r.err, /launched shell\nlaunched chrome\nBLOCKED: headless Chromium did not start: no chromium; Google Chrome did not start either: no chromium\n/, r.err);
+  assert.doesNotMatch(r.err, /Install the browser/, r.err); // the shell is there, it failed for another reason
+  const missing = fetched({ pages: { [a]: { text: 'A' } }, env: { NO_LAUNCH: 'missing' } }, a);
+  assert.match(missing.err, /BLOCKED: headless Chromium did not start: Executable doesn't exist at \/x; .*\nInstall the browser with: /, missing.err);
   assert.match(r.out, /^200 \d+ \/docs\/a\/b\/c\/page\.md -> /m, r.out);
   assert.match(r.out, /^not fetched \(no browser\) https:\/\/developer\.salesforce\.com\/docs\/atlas\.en-us\.api_meta\.meta\/api_meta\/b\.htm$/m, r.out);
   assert.match(r.out, /^fetched 1, 200 1, .*not fetched 2 \(no browser\)/m, r.out);
