@@ -22,7 +22,8 @@ const run = (out, ...args) => {
 };
 // A fresh fetch offline: the script's copy beside a stub playwright-core. pages: URL -> { text, links, status, sel, to, first, navErr }
 // (first: URL before the render; text: a string, or one per poll, the last repeating); raw and twin: path -> body or { status, body, to (final URL), down (code, every call), timeouts, fails, lateFails
-// (calls that throw), wait (ms) }; seed: cache file -> age in minutes. env.NO_LAUNCH makes Chromium fail to start.
+// (calls that throw), wait (ms) }; seed: cache file -> age in minutes. env.NO_SHELL fails the headless shell only,
+// env.NO_LAUNCH every browser.
 const STUB = `const { pages = {}, raw = {}, twin = {} } = JSON.parse(process.env.STUB), now = Date.now;
 let skew = 0; // waits advance the clock, so a 20 s render cap costs nothing
 Date.now = () => now() + skew;
@@ -35,7 +36,8 @@ globalThis.fetch = async u => { const { pathname, search } = new URL(u), k = pat
   if (o.timeouts-- > 0) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
   if (o.lateFails-- > 0) { skew += 1e9; throw new TypeError('fetch failed'); } // fails after the budget ran out
   if (o.fails-- > 0) throw new TypeError('fetch failed'); return { status: o.status, url: o.to ?? u, text: async () => o.body }; };
-export const chromium = { launch: async () => { console.error('launched'); if (process.env.NO_LAUNCH) throw new Error('no chromium'); return { close: async () => {}, newPage: async () => { let at = '', seen = false; return {
+export const chromium = { launch: async (o = {}) => { console.error('launched ' + (o.channel ?? 'shell'));
+  if (process.env.NO_LAUNCH || (process.env.NO_SHELL && !o.channel)) throw new Error('no chromium'); return { close: async () => {}, newPage: async () => { let at = '', seen = false; return {
   goto: async u => { at = u; if (pages[u]?.navErr) throw new Error(pages[u].navErr); return { status: () => pages[u]?.status ?? 200 }; },
   url: () => (!seen && pages[at]?.first) || pages[at]?.to || at,
   waitForTimeout: async ms => { skew += ms; }, close: async () => {},
@@ -1130,6 +1132,14 @@ test('Chromium starts once, however many pages need rendering', () => {
   const a = `${ATLAS}/a.htm`, b = `${ATLAS}/b.htm`;
   const r = fetched({ raw: { [PAGE_MD]: '# Page' }, pages: { [a]: { text: 'A text.' }, [b]: { text: 'B text.' } } }, PAGE_MD, a, b);
   assert.equal(r.err.match(/launched/g)?.length, 1, r.err);
+});
+
+test('with no headless shell, the installed Google Chrome renders the page', () => {
+  const a = `${ATLAS}/a.htm`;
+  const r = fetched({ pages: { [a]: { text: 'A text.' } }, env: { NO_SHELL: '1' } }, a);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /launched shell\nlaunched chrome\nheadless Chromium is not installed: using Google Chrome/, r.err);
+  assert.match(r.out, /^200 \d+ .*a\.htm \[div\.body\]/m, r.out);
 });
 
 test('a saved .md page drops image URLs and table padding, and leaves code alone', () => {
