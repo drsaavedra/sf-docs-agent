@@ -86,17 +86,17 @@ The agent finds pages through the site's `llms.txt` index or its sitemaps.
 
 | Site | How | Where it finds pages |
 |---|---|---|
-| developer.salesforce.com, new docs | the `.md` copy Salesforce publishes | `/docs/llms.txt` and one index per product |
-| developer.salesforce.com, atlas docs that moved (Apex, Object Reference, Metadata API, Tooling API and more) | the `.md` copy of the new page (the atlas URL redirects to it, by 7 November 2026) | the product's index |
-| developer.salesforce.com, atlas docs that still render (Connect REST API) | renders the page, code samples included | the product's index |
-| developer.salesforce.com, API reference pages (`?meta=<operation>`) | renders the page | the product's index |
-| developer.salesforce.com, OpenAPI reference pages (`/references/<api>`, where UI API's atlas reference redirects) | renders the whole API as one page and drops a `#tag/.../operation/...` fragment; the operation is found by searching the saved page | the product's index |
-| developer.salesforce.com, component reference pages | the `.md` copy, with the attribute table from the rendered Specification tab | the product's index |
-| architect.salesforce.com | the `.md` copy, also for section pages and the home page (`/index.md`) | `/llms.txt` |
-| help.salesforce.com, articles and knowledge articles | renders the page | links in other docs and articles, and Help's product sitemaps |
-| admin.salesforce.com | renders the page; a topic, tag or author page gives all its post cards | `/sitemap_index.xml` and its post sitemaps |
-| lightningdesignsystem.com (SLDS 2) | the `.md` copy | the home page's link list |
-| v1.lightningdesignsystem.com (SLDS 1) | renders the page | the home page's link list |
+| developer.salesforce.com, new docs | **`.md` copy, no browser**: the copy Salesforce publishes | `/docs/llms.txt` and one index per product |
+| developer.salesforce.com, atlas docs that moved (Apex, Object Reference, Metadata API, Tooling API and more) | **`.md` copy, no browser**: the copy of the new page (the atlas URL redirects to it, by 7 November 2026) | the product's index |
+| developer.salesforce.com, atlas docs that still render (Connect REST API) | **Headless browser, no `.md` copy**: code samples included | the product's index |
+| developer.salesforce.com, API reference pages (`?meta=<operation>`) | **Headless browser, no `.md` copy** | the product's index |
+| developer.salesforce.com, OpenAPI reference pages (`/references/<api>`, where UI API's atlas reference redirects) | **Headless browser, no `.md` copy**: renders the whole API as one page and drops a `#tag/.../operation/...` fragment; the operation is found by searching the saved page | the product's index |
+| developer.salesforce.com, component reference pages | **`.md` copy and headless browser**: the copy, with the attribute table from the rendered Specification tab | the product's index |
+| architect.salesforce.com | **`.md` copy, no browser**: also for section pages and the home page (`/index.md`) | `/llms.txt` |
+| help.salesforce.com, articles and knowledge articles | **Headless browser, no `.md` copy** | links in other docs and articles, and Help's product sitemaps |
+| admin.salesforce.com | **Headless browser, no `.md` copy**: a topic, tag or author page gives all its post cards | `/sitemap_index.xml` and its post sitemaps |
+| lightningdesignsystem.com (SLDS 2) | **`.md` copy, no browser** | the home page's link list |
+| v1.lightningdesignsystem.com (SLDS 1) | **Headless browser, no `.md` copy** | the home page's link list |
 
 To check a line, replace `<cache path>` (the agent's Sources name it) and `<quote>` below. Apostrophes are safe, and the cache saves curly quotes as straight ones, so a quote you retype still matches. Keep one quote on one line with no blank line around it, since grep counts a blank line as matching every line. Any count above 0 means the line is on the page.
 
