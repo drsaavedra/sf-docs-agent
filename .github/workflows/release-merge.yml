@@ -1,0 +1,53 @@
+name: Merge a release PR
+
+# Once Test passes on a release PR, squash-merge it, tag the merge commit and create its GitHub Release. All in one
+# job: a merge made with GITHUB_TOKEN starts no other workflow, so release.yml would not run for it.
+# A release PR: branch release-<version> matching package.json, opened by the repo owner from this repo, changing only
+# package.json, package-lock.json and README.md. Anything else is left for a person to merge.
+on:
+  workflow_run:
+    workflows: [Test]
+    types: [completed]
+
+permissions:
+  contents: write # the merge, the tag and the GitHub Release
+  pull-requests: write
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      startsWith(github.event.workflow_run.head_branch, 'release-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # No checkout: the PR's code never runs here, only the GitHub API.
+      - name: Merge, tag and release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          [[ "$BRANCH" =~ ^release-[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "$BRANCH is not release-<x.y.z>: nothing to merge"; exit 0; }
+          pr=$(gh pr list --head "$BRANCH" --base main --state open --json number,author,headRefOid,isCrossRepository \
+            --jq ".[] | select(.author.login == \"$OWNER\" and .isCrossRepository == false)")
+          [ -n "$pr" ] || { echo "no open release PR on $BRANCH by $OWNER from this repo: nothing to merge"; exit 0; }
+          n=$(jq -r .number <<< "$pr")
+          [ "$(jq -r .headRefOid <<< "$pr")" = "$SHA" ] || { echo "PR $n moved past the tested commit $SHA: not merging"; exit 0; }
+          v=$(gh api "repos/$GH_REPO/contents/package.json?ref=$SHA" --jq .content | base64 -d | jq -r .version)
+          [ "$BRANCH" = "release-$v" ] || { echo "::error::branch $BRANCH does not match package.json $v"; exit 1; }
+          extra=$(gh pr view "$n" --json files --jq '.files[].path' | grep -v -x -e package.json -e package-lock.json -e README.md || true)
+          [ -z "$extra" ] || { echo "::error::PR $n changes more than the version files: $extra"; exit 1; }
+          gh pr merge "$n" --squash --match-head-commit "$SHA"
+          merged=$(gh pr view "$n" --json mergeCommit --jq .mergeCommit.oid)
+          [ -n "$merged" ] || { echo "::error::PR $n has no merge commit to tag"; exit 1; }
+          echo "merged PR $n as $merged"
+          t="v$v"
+          # Only "release not found" means create it; an auth or API error stops the run.
+          if out=$(gh release view "$t" 2>&1); then echo "$t already released"; exit 0; fi
+          grep -q 'release not found' <<< "$out" || { echo "::error::gh release view failed: $out"; exit 1; }
+          gh release create "$t" --target "$merged" --title "$t" --generate-notes
