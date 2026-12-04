@@ -567,11 +567,12 @@ let noBrowser = false;
 const launch = async () => {
   if (browser.newPage) return true;
   if (noBrowser) return false;
-  try { browser = await chromium.launch({ headless: true }); return true; }
+  // 30 s a launch, not Playwright's 180 s: two launches in a row must still leave the budget its pages.
+  try { browser = await chromium.launch({ headless: true, timeout: 30000 }); return true; }
   catch (e) {
     // No usable headless shell: the Google Chrome already installed runs headless the same way.
     const shell = e.message.split('\n')[0];
-    try { browser = await chromium.launch({ headless: true, channel: 'chrome' }); console.error(`headless Chromium did not start (${shell}): using Google Chrome`); return true; }
+    try { browser = await chromium.launch({ headless: true, timeout: 30000, channel: 'chrome' }); console.error(`headless Chromium did not start (${shell}): using Google Chrome`); return true; }
     catch (c) { console.error(`BLOCKED: headless Chromium did not start: ${shell}\nGoogle Chrome did not start either: ${c.message.split('\n')[0]}`); }
     noBrowser = true;
     // The exact command, not "reinstall": a reinstall without a terminal skips the browser again.

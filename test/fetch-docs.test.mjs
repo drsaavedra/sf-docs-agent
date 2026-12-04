@@ -36,7 +36,7 @@ globalThis.fetch = async u => { const { pathname, search } = new URL(u), k = pat
   if (o.timeouts-- > 0) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
   if (o.lateFails-- > 0) { skew += 1e9; throw new TypeError('fetch failed'); } // fails after the budget ran out
   if (o.fails-- > 0) throw new TypeError('fetch failed'); return { status: o.status, url: o.to ?? u, text: async () => o.body }; };
-export const chromium = { launch: async (o = {}) => { console.error('launched ' + (o.channel ?? 'shell'));
+export const chromium = { launch: async (o = {}) => { console.error('launched ' + (o.channel ?? 'shell') + (o.timeout > 0 && o.timeout <= 30000 ? '' : ' (no launch timeout)'));
   if (process.env.NO_LAUNCH || (process.env.NO_SHELL && !o.channel)) throw new Error('no chromium'); return { close: async () => {}, newPage: async () => { let at = '', seen = false; return {
   goto: async u => { at = u; if (pages[u]?.navErr) throw new Error(pages[u].navErr); return { status: () => pages[u]?.status ?? 200 }; },
   url: () => (!seen && pages[at]?.first) || pages[at]?.to || at,
@@ -1139,6 +1139,7 @@ test('with no headless shell, the installed Google Chrome renders the page', () 
   const a = `${ATLAS}/a.htm`;
   const r = fetched({ pages: { [a]: { text: 'A text.' } }, env: { NO_SHELL: '1' } }, a);
   assert.equal(r.code, 0, r.err);
+  assert.doesNotMatch(r.err, /no launch timeout/, r.err);
   assert.match(r.err, /launched shell\nlaunched chrome\nheadless Chromium did not start \(no chromium\): using Google Chrome/, r.err);
   assert.match(r.out, /^200 \d+ .*a\.htm \[div\.body\]/m, r.out);
 });
