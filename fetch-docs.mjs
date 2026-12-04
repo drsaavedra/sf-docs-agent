@@ -596,7 +596,8 @@ try {
   };
   const settle = r => {
     if (deferSpec(r, new URL(r.key).pathname)) return;
-    if (!asked.has(r.key) || (r.status === 200 && !r.shell && !r.elsewhere)) return emit(r);
+    // A twin on a host that is down is reported: rendering the page would wait on the same host.
+    if (!asked.has(r.key) || r.down || (r.status === 200 && !r.shell && !r.elsewhere)) return emit(r);
     if (!r.elsewhere && missingTwin(r.status, r.body)) markMissing(new URL(r.key)); // a redirect says nothing of the twin
     const u = asked.get(r.key);
     const c = isFresh(u) && fromCache(u);
@@ -608,20 +609,21 @@ try {
   // to rendering the page as given, as any failed twin does.
   for (const origin of new Set(raw.map(u => u.origin))) {
     const paths = raw.filter(u => u.origin === origin).map(u => u.pathname + u.search), got = [];
-    let next = 0, down = ''; // a host that cannot be reached fails its queued paths at once, not one timeout each
+    // A host that never answered and cannot be reached fails its queued paths at once, not one timeout each.
+    let next = 0, down = '', answered = false;
     await Promise.all(Array.from({ length: 5 }, async () => {
       while (next < paths.length) {
         const k = next++, p = paths[k];
         if (Date.now() >= deadline) { got[k] = { p, late: true }; continue; }
-        if (down) { got[k] = { p, status: 0, body: down }; continue; }
+        if (down) { got[k] = { p, status: 0, body: down, down: true }; continue; }
         // One retry on a network error (Node's fetch sees a connect timeout now and then), never on our own 30 s
         // timeout or past the budget; an HTTP status is final.
         const get = () => fetch(origin + p, { signal: AbortSignal.timeout(RAW_TIMEOUT_MS) });
         const again = e => { if (e.name === 'TimeoutError' || Date.now() >= deadline) throw e; return get(); };
-        try { const r = await get().catch(again); got[k] = { p, status: r.status, body: await r.text(), to: r.url }; }
+        try { const r = await get().catch(again); answered = true; got[k] = { p, status: r.status, body: await r.text(), to: r.url }; }
         catch (e) {
           got[k] = { p, status: 0, body: `error: ${e.cause?.code || e.message}` };
-          if (/^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|UND_ERR_CONNECT_TIMEOUT)$/.test(e.cause?.code)) down = got[k].body;
+          if (!answered && /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|UND_ERR_CONNECT_TIMEOUT)$/.test(e.cause?.code)) down = got[k].body, got[k].down = true;
         }
       }
     }));

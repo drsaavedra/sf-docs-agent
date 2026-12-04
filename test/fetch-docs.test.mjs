@@ -29,6 +29,7 @@ Date.now = () => now() + skew;
 globalThis.fetch = async u => { const { pathname, search } = new URL(u), k = pathname + search, v = raw[k] ?? twin[k];
   if (k in twin) console.error('twin read');
   const o = typeof v === 'object' ? v : { status: 200, body: v };
+  if (o.wait) await new Promise(r => setTimeout(r, o.wait));
   if (o.down) throw Object.assign(new TypeError('fetch failed'), { cause: { code: o.down } });
   if (o.timeouts-- > 0) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
   if (o.lateFails-- > 0) { skew += 1e9; throw new TypeError('fetch failed'); } // fails after the budget ran out
@@ -1070,6 +1071,19 @@ test('a host that cannot be reached fails its queued raw paths without fetching 
   const raw = Object.fromEntries(ps.map((p, i) => [p, i < 5 ? { down: 'ENOTFOUND' } : '# Reachable']));
   const r = fetched({ raw }, ...ps.map(p => `${DEV}${p}`));
   assert.match(r.out, /^0 \d+ \/docs\/a\/b\/c\/p5\.md error: ENOTFOUND/m, r.out);
+});
+
+test('a host that answered once is not marked down by a later connect error', () => {
+  const ps = Array.from({ length: 7 }, (_, i) => `/docs/a/b/c/p${i}.md`);
+  const raw = Object.fromEntries(ps.map((p, i) => [p, i > 0 && i < 6 ? { down: 'UND_ERR_CONNECT_TIMEOUT', wait: 20 } : `# Reachable ${i}`]));
+  const r = fetched({ raw }, ...ps.map(p => `${DEV}${p}`));
+  assert.match(r.out, /^200 \d+ \/docs\/a\/b\/c\/p6\.md -> /m, r.out);
+});
+
+test('a twin on a host that is down is reported, not rendered', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { down: 'ENOTFOUND' } }, pages: { [PAGE]: { text: 'The rendered page text.' } } }, PAGE);
+  assert.match(r.out, /^0 \d+ \/docs\/a\/b\/c\/page\.md error: ENOTFOUND/m, r.out);
+  assert.doesNotMatch(r.err, /launched|rendered/, r.err);
 });
 
 test('a raw read that hits its own time limit is not tried again', () => {
