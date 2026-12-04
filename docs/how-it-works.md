@@ -33,7 +33,22 @@ links and the padding in table rows.
 
 ## How sf-docs-agent reads each site
 
-The table of every site, and how the agent reads each one, is in the [README](https://github.com/drsaavedra/sf-docs-agent#how-sf-docs-agent-reads-each-site).
+The table of every site, and how the agent reads each one, is in the [README](https://github.com/drsaavedra/sf-docs-agent#how-sf-docs-agent-reads-each-site). The details behind it:
+
+- Give the script an `.html` or bare URL for a new developer docs, architect or LDS page and it fetches the `.md` copy
+  instead. The same goes for an atlas URL that now redirects to the new docs.
+- Atlas guides that moved: Apex, Object Reference, Metadata API, Tooling API and more. The atlas URL redirects to the
+  new page (by 7 November 2026), and the agent reads that page's `.md` copy.
+- Connect REST API is the atlas guide that still renders. The rendered page keeps its code samples.
+- OpenAPI reference pages (`/references/<api>`, where UI API's atlas reference redirects) render the whole API as one
+  page. The agent drops a `#tag/.../operation/...` fragment and finds the operation by searching the saved page.
+- Component reference pages: the `.md` copy, with the attribute table from the rendered Specification tab.
+- architect.salesforce.com: the `.md` copy also covers section pages and the home page (`/index.md`). Pages are found
+  through `/llms.txt`.
+- help.salesforce.com: articles and knowledge articles. Pages are found through links in other docs and articles, and
+  Help's product sitemaps.
+- admin.salesforce.com: a topic, tag or author page gives all its post cards. Pages are found through
+  `/sitemap_index.xml` and its post sitemaps.
 
 ## Limitations
 
