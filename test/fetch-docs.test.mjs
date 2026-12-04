@@ -1046,9 +1046,11 @@ test('a raw read that redirects off the doc sites is shown, not saved', () => {
   assert.equal(existsSync(join(r.cache, DEV, PAGE_MD)), false);
 });
 
-test('a raw read that redirects to another page on its host is shown, not saved; a scheme change is not a move', () => {
-  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Index', to: `https://${DEV}/docs/a/b/index.md` } } }, PAGE_MD);
-  assert.match(r.out, /page\.md \[redirected https:\/\/developer\.salesforce\.com\/docs\/a\/b\/index\.md\] not saved: landed on another page/, r.out);
+test('a raw redirect is judged as a rendered one: a successor is kept and cited, the home page is not', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Home', to: `https://${DEV}/` } } }, PAGE_MD);
+  assert.match(r.out, /page\.md \[redirected https:\/\/developer\.salesforce\.com\/\] not saved: landed on another page/, r.out);
+  const renamed = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# New', to: `https://${DEV}/docs/a/b/c/new-page.md` } } }, PAGE_MD);
+  assert.match(renamed.out, /page\.md \[redirected https:\/\/developer\.salesforce\.com\/docs\/a\/b\/c\/new-page\.md\] -> /, renamed.out);
   const same = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', to: `http://${DEV}${PAGE_MD}` } } }, PAGE_MD);
   assert.match(same.out, /^200 \d+ \/docs\/a\/b\/c\/page\.md -> /m, same.out);
 });
@@ -1060,11 +1062,11 @@ test('a twin redirected to a login shell is not marked missing', () => {
   assert.equal(existsSync(join(r.cache, DEV, `${PAGE_MD}.missing`)), false);
 });
 
-test('a twin that redirects to another doc site falls back to the page as given', () => {
-  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Other', to: 'https://architect.salesforce.com/x.md' } },
+test('a twin that redirects to a successor on another doc site is kept and cited, not rendered', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Other', to: 'https://architect.salesforce.com/docs/x/page.md' } },
     pages: { [PAGE]: { text: 'The rendered page text.' } } }, PAGE);
-  assert.match(r.err, /rendered/, r.err);
-  assert.equal(existsSync(join(r.cache, DEV, PAGE_MD)), false);
+  assert.match(r.out, /\[redirected https:\/\/architect\.salesforce\.com\/docs\/x\/page\.md\] -> /, r.out);
+  assert.doesNotMatch(r.err, /rendered/, r.err);
 });
 
 test('a host that cannot be reached fails its queued raw paths without fetching them', () => {

@@ -626,12 +626,12 @@ try {
       }
     }));
     // A .md path with no twin (all atlas.en-us.* pages) answers 200 with the HTML app shell: never cache that.
-    // Fetch follows any redirect: one to another page is shown and cited, never saved as the page asked for.
+    // Fetch follows any redirect: it is cited, and judged as the render path judges one (a successor is kept).
     for (const r of got) {
       if (r.late) { skip(origin + r.p); continue; }
       const to = r.to && new URL(r.to), away = !!to && !sameDoc(to, new URL(origin + r.p));
       settle({ ...r, key: origin + r.p, note: away ? ` [redirected ${to.href}]` : '', src: away && to.href,
-        offsite: away && !SITES.includes(to.host), elsewhere: away, shell: isShell(r.body) || !r.body.trim() });
+        offsite: away && !SITES.includes(to.host), elsewhere: away && landsElsewhere(asked.get(origin + r.p) ?? new URL(origin + r.p), to), shell: isShell(r.body) || !r.body.trim() });
     }
   }
 
