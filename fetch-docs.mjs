@@ -208,7 +208,7 @@ const expand = f => {
   for (const u of all.filter(u => !on(u))) console.log(`refused ${u}: not an official doc site`);
   if (!locs.length) { process.exitCode = 1; return console.log(`\n== ${slash(relative(out, f))}\nno sitemap on a doc site`); }
   const left = Math.max(0, Math.floor((deadline - Date.now()) / 1000)), budget = deadline === Infinity ? [] : ['--budget', String(left)];
-  // The budget only stops new fetches; the kill ends a hung one (Playwright traps SIGTERM) 60 s after the budget.
+  // The budget only stops new fetches; the kill ends a hung one 60 s after the budget.
   const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--out', out, ...budget, '--terms', terms.join(','), '--expanded', ...locs],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 << 20,
       timeout: deadline === Infinity ? undefined : (left + 60) * 1000, killSignal: 'SIGKILL' });
@@ -604,7 +604,8 @@ try {
   };
 
   // Raw: plain Node fetch, five in flight a host. The doc sites serve .md, .txt and sitemaps to it (they refused it
-  // in October 2026, hence the old in-browser fetch); a 403 is reported as read, never retried another way.
+  // in October 2026, hence the old in-browser fetch). A 403 on a URL asked as .md is reported; a twin's falls back
+  // to rendering the page as given, as any failed twin does.
   for (const origin of new Set(raw.map(u => u.origin))) {
     const paths = raw.filter(u => u.origin === origin).map(u => u.pathname + u.search), got = [];
     let next = 0, down = ''; // a host that cannot be reached fails its queued paths at once, not one timeout each
