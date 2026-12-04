@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fetch Salesforce doc pages through headless Chromium and write each unique body to disk.
+// Fetch Salesforce doc pages (raw with Node fetch, the rest through headless Chromium) and write each unique body to disk.
 // .md/.txt/.xml URLs, Help sitemaps and the .md twins of new docs, architect and LDS pages are fetched raw; any other
 // URL is rendered and its main content extracted as text.
 // Usage: node fetch-docs.mjs [--out <dir>] [--budget <s>] [--terms a,b] <url | /docs/path.md> ...   (default out: ./cache here)
@@ -555,8 +555,10 @@ const skippedAs = new Map(); // key -> the URL its time-limit line printed, for 
 const skip = key => { skippedAs.set(key, asked.get(key)?.href ?? key); console.log(`not fetched (time limit) ${skippedAs.get(key)}`); };
 for (const u of urls.filter(isFresh)) { const r = fromCache(u); if (r) emit(r); else fresh.set(u.href, false); }
 
-let browser = { newPage() {}, close() {} };
-if (!urls.every(isFresh) && Date.now() < deadline) { // a spent budget skips every page, so no browser
+let browser = { close() {} };
+// Chromium starts only for a page that must be rendered: a call of .md, .txt and sitemap URLs never opens it.
+const launch = async () => {
+  if (browser.newPage) return;
   try { browser = await chromium.launch({ headless: true }); }
   catch (e) {
     console.error(`BLOCKED: headless Chromium did not start: ${e.message.split('\n')[0]}`);
@@ -566,7 +568,7 @@ if (!urls.every(isFresh) && Date.now() < deadline) { // a spent budget skips eve
     console.error(`On Linux, also run once: node "${cli}" install-deps chromium`);
     process.exit(3);
   }
-}
+};
 try {
   // Cached: a page written in the last 24 h is read from disk, so later agents and sessions skip the fetch.
   const todo = urls.filter(u => !isFresh(u));
@@ -593,37 +595,26 @@ try {
     if (c) emit(c); else rendered.push(u);
   };
 
-  // Raw: one same-origin page per host, then in-page fetch() so requests carry the browser's own session.
+  // Raw: plain Node fetch, five in flight a host. The doc sites serve .md, .txt and sitemaps to it (they refused it
+  // in October 2026, hence the old in-browser fetch); a 403 is reported as read, never retried another way.
   for (const origin of new Set(raw.map(u => u.origin))) {
-    const paths = raw.filter(u => u.origin === origin).map(u => u.pathname + u.search);
-    if (Date.now() >= deadline) { paths.forEach(p => skip(origin + p)); continue; }
-    const page = await browser.newPage();
-    // light same-origin page; every doc site serves one. A dead host fails its own URLs, not the run.
-    const err = await page.goto(`${origin}/robots.txt`).then(() => null, e => e.message.split('\n')[0]);
-    if (err) {
-      paths.forEach(p => settle({ p, status: 0, body: `error: ${err}`, key: origin + p, note: '' }));
-      await page.close();
-      continue;
-    }
-    // Five fetches in flight; a slot takes the next path as soon as it frees, so one slow URL holds only its slot.
-    const got = await page.evaluate(async ([ps, TO, DL]) => {
-      const res = []; let next = 0;
-      await Promise.all(Array.from({ length: 5 }, async () => {
-        while (next < ps.length) {
-          const k = next++, p = ps[k];
-          if (Date.now() >= DL) { res[k] = { p, late: true }; continue; }
-          try { const r = await fetch(p, { signal: AbortSignal.timeout(TO) }); res[k] = { p, status: r.status, body: await r.text() }; }
-          catch (e) { res[k] = { p, status: 0, body: `error: ${e.message}` }; }
-        }
-      }));
-      return res;
-    }, [paths, RAW_TIMEOUT_MS, deadline]);
+    const paths = raw.filter(u => u.origin === origin).map(u => u.pathname + u.search), got = [];
+    let next = 0;
+    await Promise.all(Array.from({ length: 5 }, async () => {
+      while (next < paths.length) {
+        const k = next++, p = paths[k];
+        if (Date.now() >= deadline) { got[k] = { p, late: true }; continue; }
+        // One retry on a network error (Node's fetch sees a connect timeout now and then); an HTTP status is final.
+        const get = () => fetch(origin + p, { signal: AbortSignal.timeout(RAW_TIMEOUT_MS) });
+        try { const r = await get().catch(get); got[k] = { p, status: r.status, body: await r.text() }; }
+        catch (e) { got[k] = { p, status: 0, body: `error: ${e.cause?.code || e.message}` }; }
+      }
+    }));
     // A .md path with no twin (all atlas.en-us.* pages) answers 200 with the HTML app shell: never cache that.
-    for (const b of got) {
-      if (b.late) skip(origin + b.p);
-      else settle({ ...b, key: origin + b.p, note: '', shell: isShell(b.body) || !b.body.trim() });
+    for (const r of got) {
+      if (r.late) skip(origin + r.p);
+      else settle({ ...r, key: origin + r.p, note: '', shell: isShell(r.body) || !r.body.trim() });
     }
-    await page.close();
   }
 
   // Rendered: load, give client-side content up to 20 s to appear, then take the first matching container.
@@ -633,6 +624,7 @@ try {
     // Saved as read, with a fallback marker so the next call fetches it again rather than serving it from cache.
     const unfilled = why => spec.forEach(r => emit({ ...r, fallback: true, note: `${r.note} [nospec: ${why}]` }));
     if (Date.now() >= deadline) { if (spec) unfilled('time limit'); else skip(u.href); continue; }
+    await launch();
     const page = await browser.newPage();
     let navErr = '';
     const nav = await page.goto(u.href, { waitUntil: 'load', timeout: 45000 }).catch(e => { navErr = e.message.split('\n')[0]; return null; });

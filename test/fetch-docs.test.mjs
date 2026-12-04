@@ -25,13 +25,16 @@ const run = (out, ...args) => {
 const STUB = `const { pages = {}, raw = {}, twin = {} } = JSON.parse(process.env.STUB), now = Date.now;
 let skew = 0; // waits advance the clock, so a 20 s render cap costs nothing
 Date.now = () => now() + skew;
-export const chromium = { launch: async () => ({ close: async () => {}, newPage: async () => { let at = '', seen = false; return {
+// Raw URLs go through Node's fetch: answer them from raw, keyed by path and query.
+globalThis.fetch = async u => { const { pathname, search } = new URL(u), v = raw[pathname + search];
+  const o = typeof v === 'object' ? v : { status: 200, body: v };
+  if (o.fails-- > 0) throw new TypeError('fetch failed'); return { status: o.status, text: async () => o.body }; };
+export const chromium = { launch: async () => (console.error('launched'), { close: async () => {}, newPage: async () => { let at = '', seen = false; return {
   goto: async u => { at = u; if (pages[u]?.navErr) throw new Error(pages[u].navErr); return { status: () => pages[u]?.status ?? 200 }; },
   url: () => (!seen && pages[at]?.first) || pages[at]?.to || at,
   waitForTimeout: async ms => { skew += ms; }, close: async () => {},
   evaluate: async (f, a) => {
     if (typeof a === 'string') { console.error('twin read'); if (twin[a].reject) throw new Error(twin[a].reject); return twin[a]; }
-    if (a.length === 3) return a[0].map(p => ({ p, ...(typeof raw[p] === 'object' ? raw[p] : { status: 200, body: raw[p] }) }));
     console.error('rendered'); seen = true;
     const t = pages[at].text, n = pages[at].n = (pages[at].n ?? -1) + 1;
     return { sel: pages[at].sel ?? 'div.body', text: Array.isArray(t) ? t[Math.min(n, t.length - 1)] : t, links: pages[at].links ?? '', pending: 0 };
@@ -993,6 +996,31 @@ test('a twin that answers 500 falls back too, and leaves no marker, so it is tri
   const r = fetched({ raw: { [PAGE_MD]: { status: 500, body: 'error' } }, pages: { [PAGE]: { text: 'The rendered page text.' } } }, PAGE);
   assert.match(r.out, /div\.body/, r.out);
   assert.equal(existsSync(join(r.cache, DEV, `${PAGE_MD}.missing`)), false);
+});
+
+test('a call of raw URLs only reads them with Node fetch and never starts Chromium', () => {
+  const r = fetched({ raw: { [PAGE_MD]: '# Page\n\nRaw text.', '/docs/llms.txt': '# Index' } }, PAGE_MD, `${DEV}/docs/llms.txt`);
+  assert.match(r.out, /^200 \d+ \/docs\/a\/b\/c\/page\.md -> /m, r.out);
+  assert.doesNotMatch(r.err, /launched/, r.err);
+});
+
+test('a raw 403 is reported as read, with no browser retry', () => {
+  const r = fetched({ raw: { [PAGE_MD]: { status: 403, body: 'Forbidden' } } }, PAGE_MD);
+  assert.match(r.out, /^403 9 \/docs\/a\/b\/c\/page\.md/m, r.out);
+  assert.doesNotMatch(r.err, /launched|rendered/, r.err);
+});
+
+test('a raw network error is tried once more; a second one is reported', () => {
+  const once = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', fails: 1 } } }, PAGE_MD);
+  assert.match(once.out, /^200 \d+ \/docs\/a\/b\/c\/page\.md -> /m, once.out);
+  const twice = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', fails: 2 } } }, PAGE_MD);
+  assert.match(twice.out, /^0 \d+ \/docs\/a\/b\/c\/page\.md error: fetch failed/m, twice.out);
+});
+
+test('Chromium starts once, however many pages need rendering', () => {
+  const a = `${ATLAS}/a.htm`, b = `${ATLAS}/b.htm`;
+  const r = fetched({ raw: { [PAGE_MD]: '# Page' }, pages: { [a]: { text: 'A text.' }, [b]: { text: 'B text.' } } }, PAGE_MD, a, b);
+  assert.equal(r.err.match(/launched/g)?.length, 1, r.err);
 });
 
 test('a saved .md page drops image URLs and table padding, and leaves code alone', () => {
