@@ -551,22 +551,30 @@ const emit = r => {
   console.log(`${status} ${body.length} ${p}${note}${tail}`);
 };
 // The URL as given, so the caller reruns the page it asked for rather than its .md twin.
-const skippedAs = new Map(); // key -> the URL its time-limit line printed, for the same lines
-const skip = key => { skippedAs.set(key, asked.get(key)?.href ?? key); console.log(`not fetched (time limit) ${skippedAs.get(key)}`); };
+const skippedAs = new Map(), skippedWhy = {}; // key -> the URL its not-fetched line printed, for the same lines
+const skip = (key, why = 'time limit') => {
+  skippedAs.set(key, asked.get(key)?.href ?? key); skippedWhy[why] = (skippedWhy[why] ?? 0) + 1;
+  console.log(`not fetched (${why}) ${skippedAs.get(key)}`);
+};
 for (const u of urls.filter(isFresh)) { const r = fromCache(u); if (r) emit(r); else fresh.set(u.href, false); }
 
 let browser = { close() {} };
 // Chromium starts only for a page that must be rendered: a call of .md, .txt and sitemap URLs never opens it.
+// A launch that fails is reported once and exits 3 at the end, so the raw pages already read still print in full.
+let noBrowser = false;
 const launch = async () => {
-  if (browser.newPage) return;
-  try { browser = await chromium.launch({ headless: true }); }
+  if (browser.newPage) return true;
+  if (noBrowser) return false;
+  try { browser = await chromium.launch({ headless: true }); return true; }
   catch (e) {
+    noBrowser = true;
     console.error(`BLOCKED: headless Chromium did not start: ${e.message.split('\n')[0]}`);
     // The exact command, not "reinstall": a reinstall without a terminal skips the browser again.
     const cli = slash(join(dirname(fileURLToPath(import.meta.url)), 'node_modules/playwright-core/cli.js'));
     console.error(`Install the browser with: node "${cli}" install --only-shell chromium`);
     console.error(`On Linux, also run once: node "${cli}" install-deps chromium`);
-    process.exit(3);
+    process.exitCode = 3;
+    return false;
   }
 };
 try {
@@ -633,7 +641,7 @@ try {
     // Saved as read, with a fallback marker so the next call fetches it again rather than serving it from cache.
     const unfilled = why => spec.forEach(r => emit({ ...r, fallback: true, note: `${r.note} [nospec: ${why}]` }));
     if (Date.now() >= deadline) { if (spec) unfilled('time limit'); else skip(u.href); continue; }
-    await launch();
+    if (!await launch()) { if (spec) unfilled('no browser'); else skip(u.href, 'no browser'); continue; }
     const page = await browser.newPage();
     let navErr = '';
     const nav = await page.goto(u.href, { waitUntil: 'load', timeout: 45000 }).catch(e => { navErr = e.message.split('\n')[0]; return null; });
@@ -717,7 +725,7 @@ try {
   const shown = new Map(results.map(r => [r.key, r.p]));
   for (const [g, k] of sameAs) console.log(`same ${g} as ${shown.get(k) ?? shown.get(asked.get(k)?.href) ?? skippedAs.get(k) ?? skippedAs.get(asked.get(k)?.href) ?? k}`);
   const late = skippedAs.size;
-  console.log(`fetched ${urls.length - late}, 200 ${ok}, unique bodies ${seen.size}${refused.length ? `, refused ${refused.length}` : ''}${late ? `, not fetched ${late} (time limit)` : ''}, out ${slash(out)}`);
+  console.log(`fetched ${urls.length - late}, 200 ${ok}, unique bodies ${seen.size}${refused.length ? `, refused ${refused.length}` : ''}${Object.entries(skippedWhy).map(([why, n]) => `, not fetched ${n} (${why})`).join('')}, out ${slash(out)}`);
   if (!urls.length && refused.length) process.exitCode = 1; // nothing on a doc site was asked for
   // Every page is fetched: close the browser now, or it idles beside a sitemap child run's own browser.
   // A close that fails (Chromium crashed) must not cost the matches: every page is already saved.

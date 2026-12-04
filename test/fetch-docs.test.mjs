@@ -32,7 +32,7 @@ globalThis.fetch = async u => { const { pathname, search } = new URL(u), v = raw
   if (o.timeouts-- > 0) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
   if (o.lateFails-- > 0) { skew += 1e9; throw new TypeError('fetch failed'); } // fails after the budget ran out
   if (o.fails-- > 0) throw new TypeError('fetch failed'); return { status: o.status, url: o.to ?? u, text: async () => o.body }; };
-export const chromium = { launch: async () => (console.error('launched'), { close: async () => {}, newPage: async () => { let at = '', seen = false; return {
+export const chromium = { launch: async () => { console.error('launched'); if (process.env.NO_LAUNCH) throw new Error('no chromium'); return { close: async () => {}, newPage: async () => { let at = '', seen = false; return {
   goto: async u => { at = u; if (pages[u]?.navErr) throw new Error(pages[u].navErr); return { status: () => pages[u]?.status ?? 200 }; },
   url: () => (!seen && pages[at]?.first) || pages[at]?.to || at,
   waitForTimeout: async ms => { skew += ms; }, close: async () => {},
@@ -41,7 +41,7 @@ export const chromium = { launch: async () => (console.error('launched'), { clos
     console.error('rendered'); seen = true;
     const t = pages[at].text, n = pages[at].n = (pages[at].n ?? -1) + 1;
     return { sel: pages[at].sel ?? 'div.body', text: Array.isArray(t) ? t[Math.min(n, t.length - 1)] : t, links: pages[at].links ?? '', pending: 0 };
-  } }; } }) };`;
+  } }; } }; } };`;
 function fetched(stub, ...args) {
   return withStub(STUB, { ...stub.env, STUB: JSON.stringify(stub) }, out => {
     for (const [f, age] of Object.entries(stub.seed ?? {})) {
@@ -1048,6 +1048,16 @@ test('a host that cannot be reached fails its queued raw paths without fetching 
 test('a raw read that hits its own time limit is not tried again', () => {
   const r = fetched({ raw: { [PAGE_MD]: { status: 200, body: '# Page', timeouts: 1 } } }, PAGE_MD);
   assert.match(r.out, /^0 \d+ \/docs\/a\/b\/c\/page\.md error: The operation was aborted due to timeout/m, r.out);
+});
+
+test('a Chromium that will not start skips only the pages it had to render, and the run still ends in full', () => {
+  const a = `${ATLAS}/a.htm`, b = `${ATLAS}/b.htm`;
+  const r = fetched({ raw: { [PAGE_MD]: '# Page' }, pages: { [a]: { text: 'A' }, [b]: { text: 'B' } }, env: { NO_LAUNCH: '1' } }, PAGE_MD, a, b);
+  assert.equal(r.code, 3, r.err);
+  assert.equal(r.err.match(/BLOCKED: headless Chromium did not start/g)?.length, 1, r.err);
+  assert.match(r.out, /^200 \d+ \/docs\/a\/b\/c\/page\.md -> /m, r.out);
+  assert.match(r.out, /^not fetched \(no browser\) https:\/\/developer\.salesforce\.com\/docs\/atlas\.en-us\.api_meta\.meta\/api_meta\/b\.htm$/m, r.out);
+  assert.match(r.out, /^fetched 1, 200 1, .*not fetched 2 \(no browser\)/m, r.out);
 });
 
 test('Chromium starts once, however many pages need rendering', () => {
