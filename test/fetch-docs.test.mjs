@@ -1135,6 +1135,14 @@ test('Chromium starts once, however many pages need rendering', () => {
   assert.equal(r.err.match(/launched/g)?.length, 1, r.err);
 });
 
+test('with no headless shell, Chrome starts once for every page, and a failed pair is not retried', () => {
+  const a = `${ATLAS}/a.htm`, b = `${ATLAS}/b.htm`, pages = { [a]: { text: 'A text.' }, [b]: { text: 'B text.' } };
+  const chrome = fetched({ pages, env: { NO_SHELL: '1' } }, a, b);
+  assert.equal(chrome.err.match(/launched/g)?.length, 2, chrome.err); // the shell once, Chrome once
+  const none = fetched({ pages, env: { NO_LAUNCH: '1' } }, a, b);
+  assert.equal(none.err.match(/launched/g)?.length, 2, none.err);
+});
+
 test('with no headless shell, the installed Google Chrome renders the page', () => {
   const a = `${ATLAS}/a.htm`;
   const r = fetched({ pages: { [a]: { text: 'A text.' } }, env: { NO_SHELL: '1' } }, a);
