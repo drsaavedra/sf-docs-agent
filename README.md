@@ -75,6 +75,26 @@ It covers developer.salesforce.com, architect.salesforce.com, help.salesforce.co
 4. **Names what it missed.** A page it did not read, or a link it did not follow, comes back as a gap.
 5. **Reads each page once a day.** Pages are cached on your machine for 24 hours, by URL, and every session and project shares the cache. Ask again in another session and the page comes from disk: no network call, no browser. That makes rendered Help pages faster the second time ([runs](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/benchmarks.md#a-second-session-on-a-warm-cache)).
 
+### How sf-docs-agent reads each site
+
+Where a site publishes a `.md` copy of its pages, the agent reads that with no browser. Not every Salesforce docs site does yet.
+
+| Site | Reads | Finds pages in |
+|---|---|---|
+| developer.salesforce.com, new docs | **`.md`, no browser** | `llms.txt` and `llms-<product>.txt` |
+| developer.salesforce.com, atlas guides that moved (Apex, Metadata API and more) | **`.md`, no browser** | `llms-<product>.txt` |
+| developer.salesforce.com, Connect REST API atlas guide | **Headless browser** | `llms-<product>.txt` |
+| developer.salesforce.com, API reference (`?meta=`) | **Headless browser** | `llms-<product>.txt` |
+| developer.salesforce.com, OpenAPI reference (`/references/`) | **Headless browser** | `llms-<product>.txt` |
+| developer.salesforce.com, component reference | **`.md`**, plus a **headless browser** for the Specification tab | `llms-<product>.txt` |
+| architect.salesforce.com | **`.md`, no browser** | `llms.txt` |
+| help.salesforce.com | **Headless browser** | sitemaps, and links from other docs |
+| admin.salesforce.com | **Headless browser** | sitemaps |
+| lightningdesignsystem.com (SLDS 2) | **`.md`, no browser** | the home page's links |
+| v1.lightningdesignsystem.com (SLDS 1) | **Headless browser** | the home page's links |
+
+`llms.txt` lists one index per product, such as `llms-platform-apex.txt` for Apex, under `developer.salesforce.com/docs/`.
+
 To check a line, replace `<cache path>` (the agent's Sources name it) and `<quote>` below. Apostrophes are safe, and the cache saves curly quotes as straight ones, so a quote you retype still matches. Keep one quote on one line with no blank line around it, since grep counts a blank line as matching every line. Any count above 0 means the line is on the page.
 
 ```
@@ -83,7 +103,7 @@ grep -c -F -f - <cache path> <<'EOF'
 EOF
 ```
 
-Every site, and how it reads each one: [docs/how-it-works.md](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/how-it-works.md)
+Why an agent and not a skill, and how the hook checks quotes: [docs/how-it-works.md](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/how-it-works.md)
 
 ## How it compares
 
@@ -107,7 +127,7 @@ Every number, per question, with the dates and method: [docs/benchmarks.md](http
 - The agent has Bash and Read. A hook limits Bash to the agent's script and to `grep` on files in its install folder. It limits Read to that folder, and it checks each quote in the agent's report against the cached page, when the agent hands its report back with Claude Code's hand-back tool. The hook stops all other commands. It checks the text of each command before the command runs, so it is not an operating system sandbox.
 - No telemetry. Only the docs pages it fetches leave your machine.
 
-How it reads each site, and the full list: [docs/how-it-works.md](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/how-it-works.md)
+How it reads each site: [the table above](#how-sf-docs-agent-reads-each-site). More detail: [docs/how-it-works.md](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/how-it-works.md)
 
 ## Develop
 
