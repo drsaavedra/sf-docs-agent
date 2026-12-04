@@ -19,7 +19,7 @@ export const HELP_INDEX = 'https://help.salesforce.com/apex/Help_SiteMapIndexExt
 export const HELP_CHILD = 'https://help.salesforce.com/apex/Help_SiteMapExternal?page=1&producttype=ai';
 export const URLS = [
   'https://developer.salesforce.com/docs/llms.txt',
-  'https://developer.salesforce.com/docs/llms-product-docs.txt',
+  'https://developer.salesforce.com/docs/llms-connect-rest.txt',
   'https://developer.salesforce.com/docs/llms-platform.txt',
   'https://developer.salesforce.com/docs/llms-salesforcedx.txt',
   'https://developer.salesforce.com/docs/llms-platform-obj-meta-tool.txt',
