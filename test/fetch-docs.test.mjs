@@ -1001,6 +1001,11 @@ test('a twin that answers 500 falls back too, and leaves no marker, so it is tri
   assert.equal(existsSync(join(r.cache, DEV, `${PAGE_MD}.missing`)), false);
 });
 
+test('an offline test that misses its cache fails at once, not on the live site', () => {
+  const r = run(cache({}), `${DEV}${PAGE_MD}`);
+  assert.match(r.out, /^0 \d+ \/docs\/a\/b\/c\/page\.md error: offline_test$/m, r.out + r.err);
+});
+
 test('a call of raw URLs only reads them with Node fetch and never starts Chromium', () => {
   const r = fetched({ raw: { [PAGE_MD]: '# Page\n\nRaw text.', '/docs/llms.txt': '# Index' } }, PAGE_MD, `${DEV}/docs/llms.txt`);
   assert.match(r.out, /^200 \d+ \/docs\/a\/b\/c\/page\.md -> /m, r.out);
