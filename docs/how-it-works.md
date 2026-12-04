@@ -83,8 +83,9 @@ The agent finds pages through the site's `llms.txt` index or its sitemaps.
   block's line range; past that it prints only the matching lines. A list on a rendered page has no markers, so the script cannot see
   it, and there the agent can still stop a row early. On the five-of-six integration patterns case, all six came back
   in 27 of 27 runs (2026-11-03, three builds).
-- If a site starts blocking the script's Node fetch or its headless browser, the agent stops and reports it. It does not
-  try to get around the block.
+- If a site starts blocking the headless browser, or answers 403 to a `.md` page asked for directly, the agent stops
+  and reports it. It does not try to get around the block. A page asked as `.html` whose `.md` copy fails is rendered
+  instead, as any page with no copy is.
 - What leaves your machine: the pages the agent fetches from those sites. No telemetry. Installing downloads
   `playwright-core` from npm and, if you agree, Chromium from Playwright's servers.
 - A `PreToolUse` hook (`guard.mjs`, named in the agent file) limits Read to the install folder. It limits Bash to the
