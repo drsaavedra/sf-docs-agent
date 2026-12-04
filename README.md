@@ -81,17 +81,19 @@ Where a site publishes a `.md` copy of its pages, the agent reads that with no b
 
 | Site | Reads | Finds pages in |
 |---|---|---|
-| developer.salesforce.com, new docs | **`.md`, no browser** | `llms.txt` and an index per product |
-| developer.salesforce.com, atlas guides that moved (Apex, Metadata API and more) | **`.md`, no browser** | the product's index |
-| developer.salesforce.com, Connect REST API atlas guide | **Headless browser** | the product's index |
-| developer.salesforce.com, API reference (`?meta=`) | **Headless browser** | the product's index |
-| developer.salesforce.com, OpenAPI reference (`/references/`) | **Headless browser** | the product's index |
-| developer.salesforce.com, component reference | **`.md`**, plus a **headless browser** for the Specification tab | the product's index |
+| developer.salesforce.com, new docs | **`.md`, no browser** | `llms.txt` and `llms-<product>.txt` |
+| developer.salesforce.com, atlas guides that moved (Apex, Metadata API and more) | **`.md`, no browser** | `llms-<product>.txt` |
+| developer.salesforce.com, Connect REST API atlas guide | **Headless browser** | `llms-<product>.txt` |
+| developer.salesforce.com, API reference (`?meta=`) | **Headless browser** | `llms-<product>.txt` |
+| developer.salesforce.com, OpenAPI reference (`/references/`) | **Headless browser** | `llms-<product>.txt` |
+| developer.salesforce.com, component reference | **`.md`**, plus a **headless browser** for the Specification tab | `llms-<product>.txt` |
 | architect.salesforce.com | **`.md`, no browser** | `llms.txt` |
 | help.salesforce.com | **Headless browser** | sitemaps, and links from other docs |
 | admin.salesforce.com | **Headless browser** | sitemaps |
 | lightningdesignsystem.com (SLDS 2) | **`.md`, no browser** | the home page's links |
 | v1.lightningdesignsystem.com (SLDS 1) | **Headless browser** | the home page's links |
+
+`llms.txt` lists one index per product, such as `llms-platform-apex.txt` for Apex, under `developer.salesforce.com/docs/`.
 
 To check a line, replace `<cache path>` (the agent's Sources name it) and `<quote>` below. Apostrophes are safe, and the cache saves curly quotes as straight ones, so a quote you retype still matches. Keep one quote on one line with no blank line around it, since grep counts a blank line as matching every line. Any count above 0 means the line is on the page.
 
