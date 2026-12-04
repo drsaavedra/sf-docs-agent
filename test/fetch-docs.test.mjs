@@ -20,8 +20,8 @@ const run = (out, ...args) => {
   const r = spawnSync(process.execPath, [SCRIPT, '--out', out, ...args], { encoding: 'utf8', env: { ...process.env, ...NO_BROWSER } });
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
-// Offline fetch: the script beside a stub playwright-core. pages: URL -> { text (one per poll), links, status, sel, to, first, navErr };
-// raw, twin: path -> body or { status, body, to, down, timeouts, fails, lateFails, wait }; seed: file -> age (min); env NO_SHELL, NO_LAUNCH.
+// Stub playwright-core. pages: URL -> { text (a string, or one per poll), links, status, sel, to (final URL), first (URL before render), navErr };
+// raw, twin: path -> body or { status, body, to, down, timeouts, fails, lateFails, wait }; env NO_SHELL fails the shell, NO_LAUNCH both.
 const STUB = `const { pages = {}, raw = {}, twin = {} } = JSON.parse(process.env.STUB), now = Date.now;
 let skew = 0; // waits advance the clock, so a 20 s render cap costs nothing
 Date.now = () => now() + skew;
@@ -1147,7 +1147,9 @@ test('a page whose browser launch used up the budget is not fetched, as at the t
 test('with no headless shell, Chrome starts once for every page, and a failed pair is not retried', () => {
   const a = `${ATLAS}/a.htm`, b = `${ATLAS}/b.htm`, pages = { [a]: { text: 'A text.' }, [b]: { text: 'B text.' } };
   const chrome = fetched({ pages, env: { NO_SHELL: '1' } }, a, b);
-  assert.equal(chrome.err.match(/launched/g)?.length, 2, chrome.err); // the shell once, Chrome once
+  assert.equal(chrome.code, 0, chrome.err);
+  assert.equal(chrome.err.match(/launched \w+/g).join(), 'launched shell,launched chrome', chrome.err);
+  assert.match(chrome.out, /a\.htm \[div\.body\] -> [\s\S]*b\.htm \[div\.body\] -> /, chrome.out);
   const none = fetched({ pages, env: { NO_LAUNCH: '1' } }, a, b);
   assert.equal(none.err.match(/launched/g)?.length, 2, none.err);
 });
