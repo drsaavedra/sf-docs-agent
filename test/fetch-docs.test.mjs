@@ -28,6 +28,7 @@ Date.now = () => now() + skew;
 // Raw URLs go through Node's fetch: answer them from raw, keyed by path and query.
 globalThis.fetch = async u => { const { pathname, search } = new URL(u), v = raw[pathname + search];
   const o = typeof v === 'object' ? v : { status: 200, body: v };
+  if (o.down) throw Object.assign(new TypeError('fetch failed'), { cause: { code: o.down } });
   if (o.timeouts-- > 0) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
   if (o.lateFails-- > 0) { skew += 1e9; throw new TypeError('fetch failed'); } // fails after the budget ran out
   if (o.fails-- > 0) throw new TypeError('fetch failed'); return { status: o.status, url: o.to ?? u, text: async () => o.body }; };
@@ -1035,6 +1036,13 @@ test('a twin that redirects to another doc site falls back to the page as given'
     pages: { [PAGE]: { text: 'The rendered page text.' } } }, PAGE);
   assert.match(r.err, /rendered/, r.err);
   assert.equal(existsSync(join(r.cache, DEV, PAGE_MD)), false);
+});
+
+test('a host that cannot be reached fails its queued raw paths without fetching them', () => {
+  const ps = Array.from({ length: 6 }, (_, i) => `/docs/a/b/c/p${i}.md`);
+  const raw = Object.fromEntries(ps.map((p, i) => [p, i < 5 ? { down: 'ENOTFOUND' } : '# Reachable']));
+  const r = fetched({ raw }, ...ps.map(p => `${DEV}${p}`));
+  assert.match(r.out, /^0 \d+ \/docs\/a\/b\/c\/p5\.md error: ENOTFOUND/m, r.out);
 });
 
 test('a raw read that hits its own time limit is not tried again', () => {

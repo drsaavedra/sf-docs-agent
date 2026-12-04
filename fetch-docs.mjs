@@ -599,17 +599,21 @@ try {
   // in October 2026, hence the old in-browser fetch); a 403 is reported as read, never retried another way.
   for (const origin of new Set(raw.map(u => u.origin))) {
     const paths = raw.filter(u => u.origin === origin).map(u => u.pathname + u.search), got = [];
-    let next = 0;
+    let next = 0, down = ''; // a host that cannot be reached fails its queued paths at once, not one timeout each
     await Promise.all(Array.from({ length: 5 }, async () => {
       while (next < paths.length) {
         const k = next++, p = paths[k];
         if (Date.now() >= deadline) { got[k] = { p, late: true }; continue; }
+        if (down) { got[k] = { p, status: 0, body: down }; continue; }
         // One retry on a network error (Node's fetch sees a connect timeout now and then), never on our own 30 s
         // timeout or past the budget; an HTTP status is final.
         const get = () => fetch(origin + p, { signal: AbortSignal.timeout(RAW_TIMEOUT_MS) });
         const again = e => { if (e.name === 'TimeoutError' || Date.now() >= deadline) throw e; return get(); };
         try { const r = await get().catch(again); got[k] = { p, status: r.status, body: await r.text(), to: r.url }; }
-        catch (e) { got[k] = { p, status: 0, body: `error: ${e.cause?.code || e.message}` }; }
+        catch (e) {
+          got[k] = { p, status: 0, body: `error: ${e.cause?.code || e.message}` };
+          if (/^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|UND_ERR_CONNECT_TIMEOUT)$/.test(e.cause?.code)) down = got[k].body;
+        }
       }
     }));
     // A .md path with no twin (all atlas.en-us.* pages) answers 200 with the HTML app shell: never cache that.
