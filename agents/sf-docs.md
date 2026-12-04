@@ -36,7 +36,7 @@ node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sf-docs/fetch-docs.mjs" <url> [<url> .
 
 Each argument is a URL on one of the sites above (`https://` may be left off). Always write the host: a bare
 `/docs/...` path means developer.salesforce.com, but Git Bash on Windows rewrites a leading `/` into a Windows path.
-Quote any URL that holds `?`, `&` or `#`. Pass many URLs in one call: it opens at most one browser, and none when every URL is read raw.
+Quote any URL that holds `?`, `&` or `#`. Pass many URLs in one call: it opens at most one browser, and none unless a page needs rendering (a URL with no `.md` copy, a failed twin, or a component's Specification tab).
 Pass `--budget 480` on every fetch and `timeout: 600000` on its Bash call. The script starts no page after 480 s and
 prints `not fetched (time limit) <url>` for each one left: rerun only those URLs. A sitemap index call prints one
 `not fetched (time limit): N sitemaps` line instead: rerun that same call. A call that passes the Bash limit is
