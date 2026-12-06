@@ -53,12 +53,15 @@ jobs:
             grep -q 'release not found' <<< "$out" || { echo "::error::gh release view failed: $out"; exit 1; }
             gh release create "$t" --target "$merged" --title "$t" --generate-notes
           fi
-          # Auto-delete does not fire for a merge made with GITHUB_TOKEN, so delete the branch last, and only at the tested
-          # commit: a failed release keeps it, and a commit pushed after the tests is not lost.
-          if ! head=$(gh api "repos/$GH_REPO/branches/$BRANCH" --jq .commit.sha 2>&1); then
-            grep -q 'HTTP 404' <<< "$head" || { echo "::error::reading branch $BRANCH failed: $head"; exit 1; }
-            echo "branch $BRANCH already deleted"; exit 0
+          # Auto-delete does not fire for a merge made with GITHUB_TOKEN, so delete the branch last: a failed release leaves
+          # it as a sign of unfinished work. The release is out by now, so a failed delete only warns.
+          err="$RUNNER_TEMP/branch.err"
+          if ! head=$(gh api "repos/$GH_REPO/branches/$BRANCH" --jq .commit.sha 2>"$err"); then
+            grep -q 'HTTP 404' "$err" && { echo "branch $BRANCH already deleted"; exit 0; }
+            echo "::warning::could not read branch $BRANCH, left in place: $(cat "$err")"; exit 0
           fi
-          [ "$head" = "$SHA" ] || { echo "::warning::branch $BRANCH moved past the merged commit $SHA: left in place"; exit 0; }
-          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH"
-          echo "deleted branch $BRANCH"
+          [ "$head" = "$SHA" ] || { echo "::warning::branch $BRANCH moved past the tested commit $SHA: left in place"; exit 0; }
+          # A push in the seconds between the read and the delete is not caught: Restore branch on the PR brings it back.
+          if gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" 2>"$err"; then echo "deleted branch $BRANCH"
+          elif grep -q 'Reference does not exist' "$err"; then echo "branch $BRANCH already deleted"
+          else echo "::warning::could not delete branch $BRANCH, left in place: $(cat "$err")"; fi
