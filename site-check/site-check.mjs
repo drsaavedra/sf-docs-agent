@@ -9,8 +9,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(here, '..', 'fetch-docs.mjs'), BASE = join(here, 'baseline.json');
-// One URL per site and page type, the shells and redirects included: those must keep failing the same way. The
-// exceptions are the llms indexes and the Help child sitemap below.
+// One URL per site, page type and layout, the shells and redirects included: those must keep failing the same way.
+// The exceptions are the llms indexes and the Help child sitemap below.
 // No current atlas guide still renders: Connect REST API's atlas URL gives a 404 (first seen by the 2026-12-05 run),
 // and on 2026-12-06 the 20 other guides tried all redirected to the new docs. Versioned Apex atlas pages still render.
 // Every llms index the prompt names (a test holds this) and one Help child sitemap: a 404 or an emptied file is drift,
