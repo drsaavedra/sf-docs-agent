@@ -57,7 +57,7 @@ jobs:
           # it as a sign of unfinished work. The release is out by now, so a failed delete only warns.
           err="$RUNNER_TEMP/branch.err"
           if ! head=$(gh api "repos/$GH_REPO/branches/$BRANCH" --jq .commit.sha 2>"$err"); then
-            grep -q 'HTTP 404' "$err" && { echo "branch $BRANCH already deleted"; exit 0; }
+            grep -q 'Branch not found' "$err" && { echo "branch $BRANCH already deleted"; exit 0; }
             echo "::warning::could not read branch $BRANCH, left in place: $(cat "$err")"; exit 0
           fi
           [ "$head" = "$SHA" ] || { echo "::warning::branch $BRANCH moved past the tested commit $SHA: left in place"; exit 0; }
