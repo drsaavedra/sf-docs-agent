@@ -46,6 +46,9 @@ jobs:
           merged=$(gh pr view "$n" --json mergeCommit --jq .mergeCommit.oid)
           [ -n "$merged" ] || { echo "::error::PR $n has no merge commit to tag"; exit 1; }
           echo "merged PR $n as $merged"
+          # The repo's auto-delete does not fire for a merge made with GITHUB_TOKEN, so delete the branch here. A failure
+          # warns and the release still goes out.
+          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" || echo "::warning::could not delete branch $BRANCH"
           t="v$v"
           # Only "release not found" means create it; an auth or API error stops the run.
           if out=$(gh release view "$t" 2>&1); then echo "$t already released"; exit 0; fi
