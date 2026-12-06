@@ -61,7 +61,7 @@ jobs:
             echo "::warning::could not read branch $BRANCH, left in place: $(cat "$err")"; exit 0
           fi
           [ "$head" = "$SHA" ] || { echo "::warning::branch $BRANCH moved past the tested commit $SHA: left in place"; exit 0; }
-          # A push in the seconds between the read and the delete is not caught: Restore branch on the PR brings it back.
+          # A push in the seconds between the read and the delete is not caught: that commit is then only in the pusher's clone.
           if gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" 2>"$err"; then echo "deleted branch $BRANCH"
           elif grep -q 'Reference does not exist' "$err"; then echo "branch $BRANCH already deleted"
           else echo "::warning::could not delete branch $BRANCH, left in place: $(cat "$err")"; fi
