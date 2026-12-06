@@ -232,6 +232,18 @@
     "saved": true,
     "to": "https://developer.salesforce.com/docs/platform/apex-ref/references/apex-ref/apex-methods-system-string.html"
   },
+  "https://developer.salesforce.com/docs/atlas.en-us.262.0.apexcode.meta/apexcode/apex_gov_limits.htm": {
+    "status": 200,
+    "chars": 24137,
+    "kinds": "div.body",
+    "saved": true
+  },
+  "https://developer.salesforce.com/docs/atlas.en-us.262.0.apexref.meta/apexref/apex_methods_system_string.htm": {
+    "status": 200,
+    "chars": 88669,
+    "kinds": "div.nested0",
+    "saved": true
+  },
   "https://developer.salesforce.com/docs/atlas.en-us.life_sciences_dev_guide.meta/life_sciences_dev_guide/sforce_api_objects_mergerequest.htm": {
     "status": 200,
     "chars": 5836,
