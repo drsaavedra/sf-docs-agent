@@ -22,7 +22,13 @@ I built this because every docs lookup was dumping whole pages into my Claude Co
 
 ## Install
 
-Needs Node 22+ and Claude Code.
+Needs Node 22+ and Claude Code. Ask Claude Code:
+
+```
+Add the agent at https://github.com/drsaavedra/sf-docs-agent
+```
+
+Claude runs the installer below. In Claude's shell the installer cannot ask before it downloads the headless browser, so Claude asks you and adds `--yes` if you agree. To run it yourself:
 
 ```
 npx github:drsaavedra/sf-docs-agent
