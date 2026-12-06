@@ -42,6 +42,8 @@ export const URLS = [
   'https://developer.salesforce.com/docs/atlas.en-us.apexref.meta/apexref/apex_methods_system_string.htm',
   'https://developer.salesforce.com/docs/atlas.en-us.life_sciences_dev_guide.meta/life_sciences_dev_guide/sforce_api_objects_mergerequest.htm',
   'https://developer.salesforce.com/docs/atlas.en-us.mobile_sdk.meta/mobile_sdk/android_unauthenticated_rest_requests.htm',
+  // Connect REST API moved with no redirect: its atlas URLs must keep giving a 404, as the prompt says.
+  'https://developer.salesforce.com/docs/atlas.en-us.chatterapi.meta/chatterapi/connect_resources_files_information.htm',
   'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_no_such_topic_xyz.htm',
   'https://developer.salesforce.com/docs/apis',
   'https://help.salesforce.com/s/articleView?id=platform.flow_ref_elements_transform.htm&type=5',
@@ -63,6 +65,7 @@ const SHELLS = new Set(['https://developer.salesforce.com/docs/apis',
   'https://architect.salesforce.com/well-architected/trusted/secure',
   'https://developer.salesforce.com/docs/atlas.en-us.integration_patterns_and_practices.meta/integration_patterns_and_practices/integ_pat_intro_overview.htm',
   'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_no_such_topic_xyz.htm',
+  'https://developer.salesforce.com/docs/atlas.en-us.chatterapi.meta/chatterapi/connect_resources_files_information.htm',
   'https://help.salesforce.com/s/articleView?id=platform.no_such_article_xyz.htm&type=5']);
 // Interim band until two sweeps a day apart measure real wording churn: a lost article or a nav-only read moves chars
 // past it, an edited paragraph does not. A refused shell's length varies by visitor, so only saved pages are banded.

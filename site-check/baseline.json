@@ -239,6 +239,13 @@
     "saved": true,
     "to": "https://developer.salesforce.com/docs/industries/life-sciences-dev-guide/guide/sforce-api-objects-mergerequest.html"
   },
+  "https://developer.salesforce.com/docs/atlas.en-us.chatterapi.meta/chatterapi/connect_resources_files_information.htm": {
+    "status": 404,
+    "chars": 38,
+    "kinds": "body redirected",
+    "saved": false,
+    "to": "https://developer.salesforce.com/404"
+  },
   "https://developer.salesforce.com/docs/atlas.en-us.mobile_sdk.meta/mobile_sdk/android_unauthenticated_rest_requests.htm": {
     "status": 200,
     "chars": 1684,
