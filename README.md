@@ -36,7 +36,7 @@ Then start a new Claude Code session. The agent is listed as `sf-docs`. Add `--p
 - **Headless browser:** some sites have no `.md` copy of their pages, so the agent opens them in a headless browser. The installer asks before it downloads Chromium (about 200 MB). Pass `--yes` to skip the question.
 - **Linux:** also run `node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sf-docs/node_modules/playwright-core/cli.js" install-deps chromium` once.
 - **Company network:** pages with a `.md` copy load through Node `fetch`, which ignores your system proxy and certificate store (the headless browser uses both). Behind a proxy, set `NODE_USE_ENV_PROXY=1` beside your `HTTPS_PROXY` (Node 22.21+ or 24+). If your network re-signs HTTPS with a company certificate, set `NODE_EXTRA_CA_CERTS` to that certificate's PEM file. Set both in your Claude Code `settings.json`, as for the cache.
-- **Update:** run the same command again. It installs the latest `main`; add `#v0.3.0` to the end to pin a release.
+- **Update:** run the same command again. It installs the latest `main`; add `#v0.3.1` to the end to pin a release.
 - **Remove:** delete `~/.claude/agents/sf-docs.md` (or `.claude/agents/sf-docs.md` in the project), then `~/.claude/sf-docs/` once no project uses it. Chromium stays in Playwright's cache (`~/Library/Caches/ms-playwright` on macOS, `~/.cache/ms-playwright` on Linux); delete that too if nothing else uses Playwright.
 - **Cache:** pages stay cached for 24 hours. Set `SF_DOCS_CACHE_HOURS` in your Claude Code `settings.json` to change it (`0` fetches every time).
 
