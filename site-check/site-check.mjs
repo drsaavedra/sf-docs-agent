@@ -42,7 +42,7 @@ export const URLS = [
   'https://developer.salesforce.com/docs/atlas.en-us.apexref.meta/apexref/apex_methods_system_string.htm',
   'https://developer.salesforce.com/docs/atlas.en-us.life_sciences_dev_guide.meta/life_sciences_dev_guide/sforce_api_objects_mergerequest.htm',
   'https://developer.salesforce.com/docs/atlas.en-us.mobile_sdk.meta/mobile_sdk/android_unauthenticated_rest_requests.htm',
-  // Connect REST API moved with no redirect: its atlas URLs must keep giving a 404, as the prompt says.
+  // Connect REST API atlas URLs redirect to the 404 page: they must keep doing so, as the prompt says.
   'https://developer.salesforce.com/docs/atlas.en-us.chatterapi.meta/chatterapi/connect_resources_files_information.htm',
   'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_no_such_topic_xyz.htm',
   'https://developer.salesforce.com/docs/apis',
