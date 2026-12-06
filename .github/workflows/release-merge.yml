@@ -1,7 +1,7 @@
 name: Merge a release PR
 
-# Once Test passes on a release PR, squash-merge it, tag the merge commit and create its GitHub Release. All in one
-# job: a merge made with GITHUB_TOKEN starts no other workflow, so release.yml would not run for it.
+# Once Test passes on a release PR, squash-merge it, tag the merge commit, create its GitHub Release and delete its
+# branch. All in one job: a merge made with GITHUB_TOKEN starts no other workflow, so release.yml would not run for it.
 # A release PR: branch release-<version> matching package.json, opened by the repo owner from this repo, changing only
 # package.json, package-lock.json and README.md. Anything else is left for a person to merge.
 on:
@@ -10,7 +10,7 @@ on:
     types: [completed]
 
 permissions:
-  contents: write # the merge, the tag and the GitHub Release
+  contents: write # the merge, the tag, the GitHub Release and the branch delete
   pull-requests: write
 
 jobs:
@@ -48,6 +48,20 @@ jobs:
           echo "merged PR $n as $merged"
           t="v$v"
           # Only "release not found" means create it; an auth or API error stops the run.
-          if out=$(gh release view "$t" 2>&1); then echo "$t already released"; exit 0; fi
-          grep -q 'release not found' <<< "$out" || { echo "::error::gh release view failed: $out"; exit 1; }
-          gh release create "$t" --target "$merged" --title "$t" --generate-notes
+          if out=$(gh release view "$t" 2>&1); then echo "$t already released"
+          else
+            grep -q 'release not found' <<< "$out" || { echo "::error::gh release view failed: $out"; exit 1; }
+            gh release create "$t" --target "$merged" --title "$t" --generate-notes
+          fi
+          # Auto-delete does not fire for a merge made with GITHUB_TOKEN, so delete the branch last: a failed release leaves
+          # it as a sign of unfinished work. The release is out by now, so a failed delete only warns.
+          err="$RUNNER_TEMP/branch.err"
+          if ! head=$(gh api "repos/$GH_REPO/branches/$BRANCH" --jq .commit.sha 2>"$err"); then
+            grep -q 'Branch not found' "$err" && { echo "branch $BRANCH already deleted"; exit 0; }
+            echo "::warning::could not read branch $BRANCH, left in place: $(cat "$err")"; exit 0
+          fi
+          [ "$head" = "$SHA" ] || { echo "::warning::branch $BRANCH moved past the tested commit $SHA: left in place"; exit 0; }
+          # A push in the seconds between the read and the delete is not caught: that commit is then only in the pusher's clone.
+          if gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" 2>"$err"; then echo "deleted branch $BRANCH"
+          elif grep -q 'Reference does not exist' "$err"; then echo "branch $BRANCH already deleted"
+          else echo "::warning::could not delete branch $BRANCH, left in place: $(cat "$err")"; fi
