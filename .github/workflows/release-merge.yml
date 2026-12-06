@@ -1,7 +1,7 @@
 name: Merge a release PR
 
-# Once Test passes on a release PR, squash-merge it, tag the merge commit and create its GitHub Release. All in one
-# job: a merge made with GITHUB_TOKEN starts no other workflow, so release.yml would not run for it.
+# Once Test passes on a release PR, squash-merge it, tag the merge commit, create its GitHub Release and delete its
+# branch. All in one job: a merge made with GITHUB_TOKEN starts no other workflow, so release.yml would not run for it.
 # A release PR: branch release-<version> matching package.json, opened by the repo owner from this repo, changing only
 # package.json, package-lock.json and README.md. Anything else is left for a person to merge.
 on:
@@ -10,7 +10,7 @@ on:
     types: [completed]
 
 permissions:
-  contents: write # the merge, the tag and the GitHub Release
+  contents: write # the merge, the tag, the GitHub Release and the branch delete
   pull-requests: write
 
 jobs:
@@ -46,11 +46,19 @@ jobs:
           merged=$(gh pr view "$n" --json mergeCommit --jq .mergeCommit.oid)
           [ -n "$merged" ] || { echo "::error::PR $n has no merge commit to tag"; exit 1; }
           echo "merged PR $n as $merged"
-          # The repo's auto-delete does not fire for a merge made with GITHUB_TOKEN, so delete the branch here. A failure
-          # warns and the release still goes out.
-          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" || echo "::warning::could not delete branch $BRANCH"
           t="v$v"
           # Only "release not found" means create it; an auth or API error stops the run.
-          if out=$(gh release view "$t" 2>&1); then echo "$t already released"; exit 0; fi
-          grep -q 'release not found' <<< "$out" || { echo "::error::gh release view failed: $out"; exit 1; }
-          gh release create "$t" --target "$merged" --title "$t" --generate-notes
+          if out=$(gh release view "$t" 2>&1); then echo "$t already released"
+          else
+            grep -q 'release not found' <<< "$out" || { echo "::error::gh release view failed: $out"; exit 1; }
+            gh release create "$t" --target "$merged" --title "$t" --generate-notes
+          fi
+          # Auto-delete does not fire for a merge made with GITHUB_TOKEN, so delete the branch last, and only at the tested
+          # commit: a failed release keeps it, and a commit pushed after the tests is not lost.
+          if ! head=$(gh api "repos/$GH_REPO/branches/$BRANCH" --jq .commit.sha 2>&1); then
+            grep -q 'HTTP 404' <<< "$head" || { echo "::error::reading branch $BRANCH failed: $head"; exit 1; }
+            echo "branch $BRANCH already deleted"; exit 0
+          fi
+          [ "$head" = "$SHA" ] || { echo "::warning::branch $BRANCH moved past the merged commit $SHA: left in place"; exit 0; }
+          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH"
+          echo "deleted branch $BRANCH"
