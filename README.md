@@ -83,7 +83,8 @@ Where a site publishes a `.md` copy of its pages, the agent reads that with no b
 |---|---|---|
 | developer.salesforce.com, new docs | **`.md`, no browser** | `llms.txt` and `llms-<product>.txt` |
 | developer.salesforce.com, atlas guides that moved (Apex, Metadata API and more) | **`.md`, no browser** | `llms-<product>.txt` |
-| developer.salesforce.com, Connect REST API atlas guide | **Headless browser** | `llms-<product>.txt` |
+| developer.salesforce.com, Connect REST API atlas guide | Atlas URLs give a 404: the new pages read as **`.md`, no browser** | `llms-connect-rest.txt` |
+| developer.salesforce.com, versioned Apex atlas pages (`atlas.en-us.262.0.*`) | **Headless browser** | links from other docs |
 | developer.salesforce.com, API reference (`?meta=`) | **Headless browser** | `llms-<product>.txt` |
 | developer.salesforce.com, OpenAPI reference (`/references/`) | **Headless browser** | `llms-<product>.txt` |
 | developer.salesforce.com, component reference | **`.md`**, plus a **headless browser** for the Specification tab | `llms-<product>.txt` |

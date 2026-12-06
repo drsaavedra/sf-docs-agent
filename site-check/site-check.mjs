@@ -9,10 +9,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(here, '..', 'fetch-docs.mjs'), BASE = join(here, 'baseline.json');
-// One URL per site and page type, the shells and redirects included: those must keep failing the same way. The
-// exceptions are the llms indexes and the Help child sitemap below.
-// On 2026-11-24, after UI API moved, Connect REST API was the only live atlas guide of 15 tried still rendering (div.body).
-// When it moves to a twin its URL drifts: replace it with another rendered guide if one is left.
+// One URL per site, page type and layout, the shells and redirects included: those must keep failing the same way.
+// The exceptions are the llms indexes and the Help child sitemap below.
+// No current atlas guide still renders: Connect REST API's atlas URL gives a 404 (first seen by the 2026-12-05 run),
+// and on 2026-12-06 the 20 other guides tried all redirected to the new docs. Versioned Apex atlas pages still render.
 // Every llms index the prompt names (a test holds this) and one Help child sitemap: a 404 or an emptied file is drift,
 // which the llms.txt pin cannot see.
 export const HELP_INDEX = 'https://help.salesforce.com/apex/Help_SiteMapIndexExternal?producttype=ai';
@@ -40,9 +40,14 @@ export const URLS = [
   'https://developer.salesforce.com/docs/platform/lightning-component-reference/guide/lightning-button.html?type=Specification',
   'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_gov_limits.htm',
   'https://developer.salesforce.com/docs/atlas.en-us.apexref.meta/apexref/apex_methods_system_string.htm',
+  // A versioned atlas page still renders: one topic (div.body), and one wrapper of several topics (div.nested0).
+  // If Salesforce retires release 262.0, move both to a newer release before reading the drift as a layout change.
+  'https://developer.salesforce.com/docs/atlas.en-us.262.0.apexcode.meta/apexcode/apex_gov_limits.htm',
+  'https://developer.salesforce.com/docs/atlas.en-us.262.0.apexref.meta/apexref/apex_methods_system_string.htm',
   'https://developer.salesforce.com/docs/atlas.en-us.life_sciences_dev_guide.meta/life_sciences_dev_guide/sforce_api_objects_mergerequest.htm',
-  'https://developer.salesforce.com/docs/atlas.en-us.chatterapi.meta/chatterapi/connect_resources_files_information.htm',
   'https://developer.salesforce.com/docs/atlas.en-us.mobile_sdk.meta/mobile_sdk/android_unauthenticated_rest_requests.htm',
+  // Connect REST API atlas URLs redirect to the 404 page: they must keep doing so, as the prompt says.
+  'https://developer.salesforce.com/docs/atlas.en-us.chatterapi.meta/chatterapi/connect_resources_files_information.htm',
   'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_no_such_topic_xyz.htm',
   'https://developer.salesforce.com/docs/apis',
   'https://help.salesforce.com/s/articleView?id=platform.flow_ref_elements_transform.htm&type=5',
@@ -64,6 +69,7 @@ const SHELLS = new Set(['https://developer.salesforce.com/docs/apis',
   'https://architect.salesforce.com/well-architected/trusted/secure',
   'https://developer.salesforce.com/docs/atlas.en-us.integration_patterns_and_practices.meta/integration_patterns_and_practices/integ_pat_intro_overview.htm',
   'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_no_such_topic_xyz.htm',
+  'https://developer.salesforce.com/docs/atlas.en-us.chatterapi.meta/chatterapi/connect_resources_files_information.htm',
   'https://help.salesforce.com/s/articleView?id=platform.no_such_article_xyz.htm&type=5']);
 // Interim band until two sweeps a day apart measure real wording churn: a lost article or a nav-only read moves chars
 // past it, an edited paragraph does not. A refused shell's length varies by visitor, so only saved pages are banded.

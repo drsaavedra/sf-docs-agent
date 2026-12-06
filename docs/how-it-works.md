@@ -39,7 +39,10 @@ The table of every site, and how the agent reads each one, is in the [README](ht
   instead. The same goes for an atlas URL that now redirects to the new docs.
 - Atlas guides that moved: Apex, Object Reference, Metadata API, Tooling API and more. The atlas URL redirects to the
   new page (by 7 November 2026), and the agent reads that page's `.md` copy.
-- Connect REST API is the atlas guide that still renders. The rendered page keeps its code samples.
+- Connect REST API moved to the new docs (seen on 5 December 2026): its atlas URLs redirect to a 404 page, and the
+  agent finds its pages through `llms-connect-rest.txt`.
+- Versioned Apex atlas pages (`atlas.en-us.262.0.*`, one release's copy) do not redirect: the agent reads the
+  rendered page. A versioned Connect REST page gives a 404 like the current one.
 - OpenAPI reference pages (`/references/<api>`, where UI API's atlas reference redirects) render the whole API as one
   page. The agent drops a `#tag/.../operation/...` fragment and finds the operation by searching the saved page.
 - Component reference pages: the `.md` copy, with the attribute table from the rendered Specification tab.
@@ -52,7 +55,7 @@ The table of every site, and how the agent reads each one, is in the [README](ht
 
 ## Limitations
 
-- On help, admin, SLDS 1, API reference pages and the atlas guides that still render (Connect REST API), the agent finds the
+- On help, admin, SLDS 1, API reference and versioned Apex atlas pages (`atlas.en-us.262.0.*`), the agent finds the
   article text by where it sits on the page. If Salesforce changes a layout, it reads the largest block of text instead,
   which can be one section of the article, and an article under 1,500 characters can't be read. A daily check in this
   repo flags the change.
