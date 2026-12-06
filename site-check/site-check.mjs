@@ -11,8 +11,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(here, '..', 'fetch-docs.mjs'), BASE = join(here, 'baseline.json');
 // One URL per site and page type, the shells and redirects included: those must keep failing the same way. The
 // exceptions are the llms indexes and the Help child sitemap below.
-// No rendered atlas guide is left to sample: on 2026-12-06 Connect REST API's atlas URL gave a 404, and the 20 other
-// guides tried all redirected to the new docs. A guide that still renders (div.body) would need a sample here again.
+// No rendered atlas guide is left to sample: Connect REST API's atlas URL gives a 404 (first seen by the 2026-12-05
+// run), and on 2026-12-06 the 20 other guides tried all redirected to the new docs. A guide that still renders (div.body) would need a sample here again.
 // Every llms index the prompt names (a test holds this) and one Help child sitemap: a 404 or an emptied file is drift,
 // which the llms.txt pin cannot see.
 export const HELP_INDEX = 'https://help.salesforce.com/apex/Help_SiteMapIndexExternal?producttype=ai';

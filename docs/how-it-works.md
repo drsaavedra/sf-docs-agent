@@ -39,7 +39,7 @@ The table of every site, and how the agent reads each one, is in the [README](ht
   instead. The same goes for an atlas URL that now redirects to the new docs.
 - Atlas guides that moved: Apex, Object Reference, Metadata API, Tooling API and more. The atlas URL redirects to the
   new page (by 7 November 2026), and the agent reads that page's `.md` copy.
-- Connect REST API moved to the new docs without a redirect (by 5 December 2026): its atlas URLs give a 404, and the
+- Connect REST API moved to the new docs without a redirect (seen on 5 December 2026): its atlas URLs give a 404, and the
   agent finds its pages through `llms-connect-rest.txt`.
 - OpenAPI reference pages (`/references/<api>`, where UI API's atlas reference redirects) render the whole API as one
   page. The agent drops a `#tag/.../operation/...` fragment and finds the operation by searching the saved page.
