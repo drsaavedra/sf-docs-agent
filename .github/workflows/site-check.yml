@@ -56,7 +56,7 @@ jobs:
           fi
           open=$(gh issue list --state open --search "in:title \"$title\"" --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
           [ -n "$open" ] || { gh issue create --title "$title" --body-file report.md; exit 0; }
-          # A report the issue already ends with is not posted again.
-          last=$(gh issue view "$open" --json body,comments --jq 'if (.comments | length) > 0 then .comments[-1].body else .body end')
-          if [ "$last" = "$(cat report.md)" ]; then echo "issue $open already holds this report"
+          # A pin list the issue already ends with is not posted again; a failure always is, since it may have come back.
+          if [ "$OUTCOME" = success ] && [ "$(gh issue view "$open" --json body,comments --jq 'if (.comments | length) > 0 then .comments[-1].body else .body end')" = "$(cat report.md)" ]
+          then echo "issue $open already holds this report"
           else gh issue comment "$open" --body-file report.md; fi
