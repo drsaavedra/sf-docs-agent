@@ -177,8 +177,8 @@ export const unfit = (r, u) => r.status === 0 || r.kinds.includes('fallback') ||
   || r.guides === null || r.guides?.length === 0
   || r.lists === false || r.lists === 0 || r.lists === null || (!r.saved && !SHELLS.has(u));
 
-// Help serves a short outage page for minutes at a time (one outlasted a 60 s retry): refetch what drifted at 1 and
-// then 3 more minutes. A URL with no result line keeps its earlier read, so it stays drifted.
+// Help serves a short outage page for minutes at a time (one outlasted a 60 s retry): refetch what isBad flags (drift
+// from the baseline by default) at 1 and then 3 more minutes. A URL with no result line keeps its earlier read.
 export const retry = async (base, now, urls, refetch, sleep, waits = [60000, 180000], isBad = (u, r) => drifted(base[u], r[u])) => {
   let bad = urls.filter(u => isBad(u, now));
   for (const wait of waits) {
@@ -219,6 +219,6 @@ const { now, bad } = await retry(base, first, [...urls, ...fresh], run, ms => ne
 console.log(bad.length
   ? [`## ${bad.length} of ${urls.length + fresh.length} doc pages changed`, '', ...(broke ? [`The fetch itself failed, so a site change is not certain: ${broke}`, ''] : []), ...bad.flatMap(u => { const d = moved(base[u], now[u]);
     return [`- ${u}`, `  - was: \`${show(base[u], fresh.includes(u) ? 'new in llms.txt, not read yet' : 'not in baseline.json: run --update')}\``, `  - now: \`${show(now[u], 'no result line')}\``, ...(d ? [`  - moved: \`${d}\``] : [])]; })].join('\n')
-  : `All ${urls.length} doc pages read as in the baseline${fresh.length ? `, and ${fresh.length} new indexes read` : ''}.`);
+  : `All ${urls.length} doc pages read as in the baseline${fresh.length ? `, and ${fresh.length} new ${fresh.length === 1 ? 'index' : 'indexes'} read` : ''}.`);
 process.exit(bad.length ? 1 : 0);
 }
