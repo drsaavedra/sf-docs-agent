@@ -121,15 +121,15 @@ test('a daily check reads the indexes new to llms.txt and fails only on an unrea
   assert.deepEqual([late.fresh, late.bad], [[N], [N]]);
 });
 
-test('a green run lists what the baseline does not pin: added guides and indexes, and new indexes', () => {
-  const D = 'https://developer.salesforce.com/docs', L = `${D}/llms.txt`, X = `${D}/llms-x.txt`, N = `${D}/llms-new.txt`;
+test('a green run lists what the baseline does not pin, a new index once', () => {
+  const D = 'https://developer.salesforce.com/docs', L = `${D}/llms.txt`, X = `${D}/llms-x.txt`;
   const base = { [L]: { ...page, indexes: ['/docs/llms-x.txt'] }, [X]: { ...page, guides: ['/docs/a/guide'] }, p: page };
   const same = { ...base };
-  assert.deepEqual(unpinned(base, same, [L, X, 'p'], []), []); // nothing new, no pin issue
+  assert.deepEqual(unpinned(base, same, [L, X, 'p']), []); // nothing new, no pin issue
   const grown = { ...base, [L]: { ...page, indexes: ['/docs/llms-new.txt', '/docs/llms-x.txt'] }, [X]: { ...page, guides: ['/docs/a/guide', '/docs/b/guide'] } };
-  assert.deepEqual(unpinned(base, grown, [L, X, 'p'], [N]), [`- ${L}: +/docs/llms-new.txt`, `- ${X}: +/docs/b/guide`, `- ${N}: new index`]);
+  assert.deepEqual(unpinned(base, grown, [L, X, 'p']), [`- ${L}: +/docs/llms-new.txt`, `- ${X}: +/docs/b/guide`]);
   const shrunk = { ...base, [X]: { ...page, guides: [] } };
-  assert.deepEqual(unpinned(base, shrunk, [L, X, 'p'], []), []); // a drop is drift, never something to pin
+  assert.deepEqual(unpinned(base, shrunk, [L, X, 'p']), []); // a drop is drift, never something to pin
 });
 
 test('a saved Help article whose sidecar holds no article links is drift, and never a baseline', () => {
