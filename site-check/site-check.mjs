@@ -189,12 +189,10 @@ export const retry = async (base, now, urls, refetch, sleep, waits = [60000, 180
   }
   return { now, bad };
 };
-// Indexes today's llms.txt lists that the baseline lacks: new is not drift, but one the agent cannot read is.
-export const checkNew = async (llms, urls, refetch, sleep, waits) => {
-  const extra = products(llms).filter(u => !urls.includes(u));
-  if (!extra.length) return { extra, now: {}, bad: [] };
-  return { extra, ...(await retry({}, await refetch(extra), extra, refetch, sleep, waits, (u, r) => !r[u] || unfit(r[u], u))) };
-};
+// Indexes today's llms.txt lists that the baseline lacks.
+export const newIndexes = (llms, urls) => products(llms).filter(u => !urls.includes(u));
+// A new index is not drift, but one the agent cannot read is; every other URL is judged against the baseline.
+export const judge = (base, fresh) => (u, r) => fresh.includes(u) ? !r[u] || unfit(r[u], u) : drifted(base[u], r[u]);
 
 // Run only as a script: the tests import its functions without fetching anything. import.meta.url has symlinks resolved.
 const entry = (() => { try { return pathToFileURL(realpathSync(process.argv[1])).href; } catch { return ''; } })(); // no file: imported
@@ -212,16 +210,15 @@ if (process.argv.includes('--update')) {
 
 const base = JSON.parse(readFileSync(BASE, 'utf8'));
 // The baseline's index list, then any index today's llms.txt adds: a dropped index is llms.txt's drift, an added one
-// fails only when unreadable, and its guides are pinned at the next --update.
-const urls = targets(base[LLMS]), sleep = ms => new Promise(r => setTimeout(r, ms));
-const first = run(urls);
-const pinned = await retry(base, first, urls, run, sleep), brokeFirst = broke;
-const fresh = await checkNew(pinned.now[LLMS], urls, run, sleep);
-broke = [brokeFirst, fresh.extra.length && broke].filter(Boolean).join('; ');
-const now = { ...pinned.now, ...fresh.now }, bad = [...pinned.bad, ...fresh.bad], total = urls.length + fresh.extra.length;
+// fails only when unreadable, and its guides are pinned at the next --update. The added ones share the retries; their
+// own run reads only raw .txt indexes, each under fetch-docs' 30 s timeout, so the job's budget still holds.
+const urls = targets(base[LLMS]), first = run(urls), brokeFirst = broke, fresh = newIndexes(first[LLMS], urls);
+Object.assign(first, run(fresh));
+broke = [brokeFirst, broke].filter(Boolean).join('; ');
+const { now, bad } = await retry(base, first, [...urls, ...fresh], run, ms => new Promise(r => setTimeout(r, ms)), undefined, judge(base, fresh));
 console.log(bad.length
-  ? [`## ${bad.length} of ${total} doc pages changed`, '', ...(broke ? [`The fetch itself failed, so a site change is not certain: ${broke}`, ''] : []), ...bad.flatMap(u => { const d = moved(base[u], now[u]);
+  ? [`## ${bad.length} of ${urls.length + fresh.length} doc pages changed`, '', ...(broke ? [`The fetch itself failed, so a site change is not certain: ${broke}`, ''] : []), ...bad.flatMap(u => { const d = moved(base[u], now[u]);
     return [`- ${u}`, `  - was: \`${show(base[u], 'not in baseline.json: run --update')}\``, `  - now: \`${show(now[u], 'no result line')}\``, ...(d ? [`  - moved: \`${d}\``] : [])]; })].join('\n')
-  : `All ${urls.length} doc pages read as in the baseline${fresh.extra.length ? `, and ${fresh.extra.length} new indexes read` : ''}.`);
+  : `All ${urls.length} doc pages read as in the baseline${fresh.length ? `, and ${fresh.length} new indexes read` : ''}.`);
 process.exit(bad.length ? 1 : 0);
 }

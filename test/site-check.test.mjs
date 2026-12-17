@@ -5,7 +5,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { HELP_CHILD, HELP_INDEX, URLS, checkNew, drifted, moved, parse, products, retry, targets, unfit } from '../site-check/site-check.mjs';
+import { HELP_CHILD, HELP_INDEX, URLS, drifted, judge, moved, newIndexes, parse, products, retry, targets, unfit } from '../site-check/site-check.mjs';
 import { tempDir } from './harness.mjs';
 
 const page = { status: 200, chars: 5000, kinds: '.slds-text-longform', saved: true };
@@ -89,19 +89,20 @@ test('a retry stops once nothing drifts, and a URL with no result line stays dri
   assert.deepEqual(lost.bad, ['a']);
 });
 
-test('an index new in llms.txt is fetched: readable passes, a 404 or an empty one fails', async () => {
-  const D = 'https://developer.salesforce.com/docs', idx = { status: 200, chars: 900, kinds: '', saved: true, guides: ['/docs/x/guide'] };
-  const llms = { indexes: ['/docs/llms-platform.txt', '/docs/llms-old.txt', '/docs/llms-new.txt'] }, urls = [...URLS, `${D}/llms-old.txt`];
-  const asked = [], ok = await checkNew(llms, urls, u => { asked.push(...u); return { [`${D}/llms-new.txt`]: idx }; }, () => {}, []);
-  assert.deepEqual([asked, ok.extra, ok.bad], [[`${D}/llms-new.txt`], [`${D}/llms-new.txt`], []]); // only the index the baseline lacks
+test('an index new in llms.txt is retried and judged on reading, other URLs on the baseline', async () => {
+  const D = 'https://developer.salesforce.com/docs', N = `${D}/llms-new.txt`, idx = { status: 200, chars: 900, kinds: '', saved: true, guides: ['/docs/x/guide'] };
+  const llms = { indexes: ['/docs/llms-platform.txt', '/docs/llms-old.txt', '/docs/llms-new.txt'] };
+  const fresh = newIndexes(llms, [...URLS, `${D}/llms-old.txt`]);
+  assert.deepEqual(fresh, [N]); // not one the baseline holds
+  const check = (now, refetch = () => ({}), waits = []) => retry({ a: page }, now, ['a', ...fresh], refetch, () => {}, waits, judge({ a: page }, fresh));
   const missing = { status: 404, chars: 12882, kinds: '', saved: false };
-  assert.deepEqual((await checkNew(llms, urls, () => ({ [`${D}/llms-new.txt`]: missing }), () => {}, [])).bad, [`${D}/llms-new.txt`]);
-  assert.deepEqual((await checkNew(llms, urls, () => ({ [`${D}/llms-new.txt`]: { ...idx, guides: [] } }), () => {}, [])).bad, [`${D}/llms-new.txt`]);
-  assert.deepEqual((await checkNew(llms, urls, () => ({}), () => {}, [])).bad, [`${D}/llms-new.txt`]); // no result line
-  const waits = [], healed = await checkNew(llms, urls, (() => { let n = 0; return () => ({ [`${D}/llms-new.txt`]: n++ ? idx : missing }); })(), ms => waits.push(ms));
-  assert.deepEqual([healed.bad, waits], [[], [60000]]); // retried like any other page
-  const none = await checkNew({ indexes: null }, urls, () => { throw new Error('fetched'); }, () => {}, []);
-  assert.deepEqual([none.extra, none.bad], [[], []]); // an unreadable llms.txt is already its own drift
+  assert.deepEqual((await check({ a: page, [N]: idx })).bad, []);
+  assert.deepEqual((await check({ a: page, [N]: missing })).bad, [N]);
+  assert.deepEqual((await check({ a: page, [N]: { ...idx, guides: [] } })).bad, [N]);
+  assert.deepEqual((await check({ a: page })).bad, [N]); // no result line
+  assert.deepEqual((await check({ a: { ...page, kinds: 'main' }, [N]: idx })).bad, ['a']); // the baseline still rules the rest
+  assert.deepEqual((await check({ a: page, [N]: missing }, () => ({ [N]: idx }), [60000])).bad, []); // retried like any other page
+  assert.deepEqual(newIndexes({ indexes: null }, URLS), []); // an unreadable llms.txt is already its own drift
 });
 
 test('a saved Help article whose sidecar holds no article links is drift, and never a baseline', () => {
