@@ -1,11 +1,11 @@
 // The site check's drift rule, offline: importing the module fetches nothing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { HELP_CHILD, HELP_INDEX, URLS, check, drifted, judge, moved, newIndexes, parse, unpinned, products, retry, targets, unfit } from '../site-check/site-check.mjs';
+import { HELP_CHILD, HELP_INDEX, URLS, check, drifted, judge, moved, newIndexes, parse, PIN_HEADING, report, unpinned, products, retry, targets, unfit } from '../site-check/site-check.mjs';
 import { tempDir } from './harness.mjs';
 
 const page = { status: 200, chars: 5000, kinds: '.slds-text-longform', saved: true };
@@ -130,6 +130,16 @@ test('a green run lists what the baseline does not pin, a new index once', () =>
   assert.deepEqual(unpinned(base, grown, [L, X, 'p']), [`- ${L}: +/docs/llms-new.txt`, `- ${X}: +/docs/b/guide`]);
   const shrunk = { ...base, [X]: { ...page, guides: [] } };
   assert.deepEqual(unpinned(base, shrunk, [L, X, 'p']), []); // a drop is drift, never something to pin
+});
+
+test('the pin section appears only on a green run with additions, under the heading the workflow greps for', () => {
+  const D = 'https://developer.salesforce.com/docs', X = `${D}/llms-x.txt`, base = { [X]: { ...page, guides: ['/docs/a/guide'] } };
+  const grown = { [X]: { ...page, guides: ['/docs/a/guide', '/docs/b/guide'] } };
+  assert.match(report(base, { urls: [X], fresh: [], now: grown, bad: [] }, ''), new RegExp(`^${PIN_HEADING}$`, 'm'));
+  assert.doesNotMatch(report(base, { urls: [X], fresh: [], now: base, bad: [] }, ''), /Not in the baseline/);
+  assert.doesNotMatch(report(base, { urls: [X], fresh: [], now: grown, bad: [X] }, ''), /Not in the baseline/); // a red run is the failure issue
+  const yml = readFileSync(new URL('../.github/workflows/site-check.yml', import.meta.url), 'utf8');
+  assert.ok(yml.includes(`grep -q '^${PIN_HEADING}' report.md`), 'site-check.yml greps for PIN_HEADING');
 });
 
 test('a saved Help article whose sidecar holds no article links is drift, and never a baseline', () => {
