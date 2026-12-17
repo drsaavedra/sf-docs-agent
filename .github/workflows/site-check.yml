@@ -18,8 +18,8 @@ permissions:
 jobs:
   site-check:
     runs-on: ubuntu-latest
-    # Worst case: three fetch runs at their 1100 s kill and the 60 s and 180 s retry waits (59 min), a raw read of
-    # any index new to llms.txt (30 s each), plus setup.
+    # Worst case: three fetch runs at their 1100 s kill and the 60 s and 180 s retry waits (59 min), plus setup and the
+    # raw reads of indexes new to llms.txt (a 30 s timeout and one retry, five at a time).
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@v7
