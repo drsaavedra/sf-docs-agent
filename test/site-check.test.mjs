@@ -241,7 +241,7 @@ test('a guide dropped from a product index is drift, a guide added or a page cha
   assert.deepEqual([gone.guides, drifted(was, gone), unfit(gone, u), moved(was, gone)], [null, true, true, '']);
   // llms.txt itself pins indexes, not guides; each index it lists becomes a URL unless URLS already fetches it.
   assert.equal(parse([`${D}/llms.txt`], '200 900 /docs/llms.txt -> developer.salesforce.com/docs/llms-x.txt', out)[`${D}/llms.txt`].guides, undefined);
-  assert.deepEqual(products({ indexes: ['/docs/llms-platform.txt', '/docs/llms-x.txt'] }), [`${D}/llms-x.txt`]);
+  assert.deepEqual(products({ indexes: ['/docs/llms-platform.txt', '/docs/llms-x.txt', 'https://architect.salesforce.com/llms-y.txt'] }), [`${D}/llms-x.txt`]);
 });
 
 test('every llms index the agent prompt names by path is in the site check', async () => {

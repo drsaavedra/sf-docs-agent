@@ -106,8 +106,9 @@ const rawOf = (u, p) => { const x = new URL(u);
 const HELP_ARTICLE = /^https:\/\/help\.salesforce\.com\/s\/articleView\?/;
 const LLMS = 'https://developer.salesforce.com/docs/llms.txt'; // the one index file that lists the per-product ones
 // The per-product indexes an llms.txt read lists, as URLs, less those URLS names: a guide moves without a sampled page.
+// Only developer.salesforce.com ones, since guidesOf reads only that host's links.
 export const products = r => (r?.indexes ?? []).map(p => p.startsWith('/') ? `https://developer.salesforce.com${p}` : p)
-  .filter(u => !URLS.includes(u));
+  .filter(u => u.startsWith('https://developer.salesforce.com/') && !URLS.includes(u));
 export const targets = r => [...URLS, ...products(r)]; // what a check of that llms.txt read fetches
 // The guides an index links to: /docs/atlas.<guide>.meta, else up to three folders under /docs (platform/lwc/guide).
 // A guide moved in or out changes the set, and so does a page at a new depth; an edited page does not.
@@ -189,8 +190,8 @@ export const retry = async (base, now, urls, refetch, sleep, waits = [60000, 180
   }
   return { now, bad };
 };
-// Indexes today's llms.txt lists that the baseline lacks. Only developer.salesforce.com ones: guidesOf reads that host.
-export const newIndexes = (llms, urls) => products(llms).filter(u => u.startsWith('https://developer.salesforce.com/') && !urls.includes(u));
+// Indexes today's llms.txt lists that the baseline lacks.
+export const newIndexes = (llms, urls) => products(llms).filter(u => !urls.includes(u));
 // A new index is not drift, but one the agent cannot read is; every other URL is judged against the baseline.
 export const judge = (base, fresh) => (u, r) => fresh.includes(u) ? !r[u] || unfit(r[u], u) : drifted(base[u], r[u]);
 
