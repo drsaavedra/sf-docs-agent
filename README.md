@@ -37,12 +37,12 @@ npx github:drsaavedra/sf-docs-agent
 Then start a new Claude Code session. The agent is listed as `sf-docs`. Add `--project` to install it for the current project only. Claude Code then runs the agent's hook only in a folder you trust: in one you have not trusted, for example under `claude -p`, the agent runs without it.
 
 <details>
-<summary>Headless browser, Linux, company network, update, remove, cache</summary>
+<summary>Headless browser, Linux, company or closed network, update, remove, cache</summary>
 
 - **Headless browser:** some sites have no `.md` copy of their pages, so the agent opens them in a headless browser. The installer asks before it downloads Chromium (about 200 MB). Pass `--yes` to skip the question.
 - **Linux:** also run `node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sf-docs/node_modules/playwright-core/cli.js" install-deps chromium` once.
 - **Company network:** pages with a `.md` copy load through Node `fetch`, which ignores your system proxy and certificate store (the headless browser uses both). Behind a proxy, set `NODE_USE_ENV_PROXY=1` beside your `HTTPS_PROXY` (Node 22.21+ or 24+). If your network re-signs HTTPS with a company certificate, set `NODE_EXTRA_CA_CERTS` to that certificate's PEM file. Set both in your Claude Code `settings.json`, as for the cache.
-- **Sandbox or closed network:** if only listed hosts can be reached, allow `developer.salesforce.com`, `help.salesforce.com`, `architect.salesforce.com`, `admin.salesforce.com`, `www.lightningdesignsystem.com` and `v1.lightningdesignsystem.com`. Also allow `cdn.redoc.ly` (API reference pages), `cdn.zeroheight.com` (the design system home page) and, for the Chromium download, `cdn.playwright.dev`.
+- **Sandbox or closed network:** if only listed hosts can be reached, allow `developer.salesforce.com`, `help.salesforce.com`, `architect.salesforce.com`, `admin.salesforce.com`, `www.lightningdesignsystem.com` and `v1.lightningdesignsystem.com`. Also allow `cdn.redoc.ly` (API reference pages), `cdn.zeroheight.com` (the design system home page) and, to install, `github.com`, `codeload.github.com`, `registry.npmjs.org` and `cdn.playwright.dev` (Chromium). On Linux, `install-deps` also needs your distribution's package servers.
 - **Update:** run the same command again. It installs the latest `main`; add `#v0.3.1` to the end to pin a release.
 - **Remove:** delete `~/.claude/agents/sf-docs.md` (or `.claude/agents/sf-docs.md` in the project), then `~/.claude/sf-docs/` once no project uses it. Chromium stays in Playwright's cache (`~/Library/Caches/ms-playwright` on macOS, `~/.cache/ms-playwright` on Linux); delete that too if nothing else uses Playwright.
 - **Cache:** pages stay cached for 24 hours. Set `SF_DOCS_CACHE_HOURS` in your Claude Code `settings.json` to change it (`0` fetches every time).
