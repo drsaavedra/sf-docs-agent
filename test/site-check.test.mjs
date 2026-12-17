@@ -5,7 +5,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { HELP_CHILD, HELP_INDEX, URLS, drifted, judge, moved, newIndexes, parse, products, retry, targets, unfit } from '../site-check/site-check.mjs';
+import { HELP_CHILD, HELP_INDEX, URLS, check, drifted, judge, moved, newIndexes, parse, products, retry, targets, unfit } from '../site-check/site-check.mjs';
 import { tempDir } from './harness.mjs';
 
 const page = { status: 200, chars: 5000, kinds: '.slds-text-longform', saved: true };
@@ -103,6 +103,18 @@ test('an index new in llms.txt is retried and judged on reading, other URLs on t
   assert.deepEqual((await check({ a: { ...page, kinds: 'main' }, [N]: idx })).bad, ['a']); // the baseline still rules the rest
   assert.deepEqual((await check({ a: page, [N]: missing }, () => ({ [N]: idx }), [60000])).bad, []); // retried like any other page
   assert.deepEqual(newIndexes({ indexes: null }, URLS), []); // an unreadable llms.txt is already its own drift
+});
+
+test('a daily check reads the indexes new to llms.txt and fails only on an unreadable one', async () => {
+  const L = 'https://developer.salesforce.com/docs/llms.txt', N = 'https://developer.salesforce.com/docs/llms-new.txt';
+  const base = { ...Object.fromEntries(URLS.map(u => [u, page])), [L]: { ...page, indexes: ['/docs/llms-platform.txt'] } };
+  const today = { ...base, [L]: { ...page, indexes: ['/docs/llms-platform.txt', '/docs/llms-new.txt'] } };
+  const idx = { status: 200, chars: 900, kinds: '', saved: true, guides: ['/docs/x/guide'] }, missing = { status: 404, chars: 12882, kinds: '', saved: false };
+  const site = pages => urls => Object.fromEntries(urls.filter(u => pages[u]).map(u => [u, pages[u]]));
+  const ok = await check(base, site({ ...today, [N]: idx }), () => {});
+  assert.deepEqual([ok.fresh, ok.bad], [[N], []]);
+  assert.deepEqual((await check(base, site({ ...today, [N]: missing }), () => {})).bad, [N]);
+  assert.deepEqual((await check(base, site(base), () => {})).fresh, []); // nothing new, nothing extra fetched
 });
 
 test('a saved Help article whose sidecar holds no article links is drift, and never a baseline', () => {

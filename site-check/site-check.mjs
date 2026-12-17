@@ -194,6 +194,13 @@ export const retry = async (base, now, urls, refetch, sleep, waits = [60000, 180
 export const newIndexes = (llms, urls) => products(llms).filter(u => !urls.includes(u));
 // A new index is not drift, but one the agent cannot read is; every other URL is judged against the baseline.
 export const judge = (base, fresh) => (u, r) => fresh.includes(u) ? !r[u] || unfit(r[u], u) : drifted(base[u], r[u]);
+// One daily check: the baseline's URLs, then the indexes new to llms.txt, which share the retries. A run with no URL
+// is skipped, since it would clear the failure an earlier run recorded.
+export const check = async (base, fetch, sleep) => {
+  const urls = targets(base[LLMS]), first = fetch(urls), fresh = newIndexes(first[LLMS], urls);
+  if (fresh.length) Object.assign(first, fetch(fresh));
+  return { urls, fresh, ...(await retry(base, first, [...urls, ...fresh], fetch, sleep, undefined, judge(base, fresh))) };
+};
 
 // Run only as a script: the tests import its functions without fetching anything. import.meta.url has symlinks resolved.
 const entry = (() => { try { return pathToFileURL(realpathSync(process.argv[1])).href; } catch { return ''; } })(); // no file: imported
@@ -210,13 +217,8 @@ if (process.argv.includes('--update')) {
 }
 
 const base = JSON.parse(readFileSync(BASE, 'utf8'));
-// The baseline's index list, then any index today's llms.txt adds: a dropped index is llms.txt's drift, an added one
-// fails only when unreadable, and its guides are pinned at the next --update. The added ones share the retries; their
-// own run reads only raw .txt indexes, each under fetch-docs' 30 s timeout, so the job's budget still holds.
-const urls = targets(base[LLMS]), first = run(urls), brokeFirst = broke, fresh = newIndexes(first[LLMS], urls);
-Object.assign(first, run(fresh));
-broke = [brokeFirst, broke].filter(Boolean).join('; ');
-const { now, bad } = await retry(base, first, [...urls, ...fresh], run, ms => new Promise(r => setTimeout(r, ms)), undefined, judge(base, fresh));
+// A dropped index is llms.txt's drift; an added one fails only when unreadable, and is pinned at the next --update.
+const { urls, fresh, now, bad } = await check(base, run, ms => new Promise(r => setTimeout(r, ms)));
 console.log(bad.length
   ? [`## ${bad.length} of ${urls.length + fresh.length} doc pages changed`, '', ...(broke ? [`The fetch itself failed, so a site change is not certain: ${broke}`, ''] : []), ...bad.flatMap(u => { const d = moved(base[u], now[u]);
     return [`- ${u}`, `  - was: \`${show(base[u], fresh.includes(u) ? 'new in llms.txt, not read yet' : 'not in baseline.json: run --update')}\``, `  - now: \`${show(now[u], 'no result line')}\``, ...(d ? [`  - moved: \`${d}\``] : [])]; })].join('\n')
