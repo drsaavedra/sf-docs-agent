@@ -205,7 +205,7 @@ if (process.argv.includes('--update')) {
 }
 
 const base = JSON.parse(readFileSync(BASE, 'utf8'));
-// The baseline's index list, not today's: an index added or dropped is already llms.txt's drift.
+// The baseline's index list, not today's: a dropped index is llms.txt's drift; an added one is fetched only after --update.
 const urls = targets(base[LLMS]);
 const first = run(urls);
 const { now, bad } = await retry(base, first, urls, run, ms => new Promise(r => setTimeout(r, ms)));
