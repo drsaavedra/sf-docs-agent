@@ -91,7 +91,7 @@ The table of every site, and how the agent reads each one, is in the [README](ht
   Help articles.
 - What leaves your machine: the pages the agent fetches from those sites, and what a rendered page loads by itself,
   such as scripts and analytics from other hosts. The agent sends no telemetry of its own. Installing downloads
-  `playwright-core` from npm and, if you agree, Chromium from Playwright's servers.
+  the agent from GitHub, `playwright-core` from npm and, if you agree, Chromium from Playwright's servers.
 - A `PreToolUse` hook (`guard.mjs`, named in the agent file) limits Read to the install folder. It limits Bash to the
   script and to `grep` on absolute paths in that folder. grep can use only short options, a command can have no
   unquoted wildcards or `#`, and commands can join only with `&&`. The only redirect it allows is `2>&1`. The only

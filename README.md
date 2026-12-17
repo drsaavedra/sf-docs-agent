@@ -133,7 +133,7 @@ Every number, per question, with the dates and method: [docs/benchmarks.md](http
 - When a search term lands in a list or table, the script prints the whole list, one a page, up to 60 lines; a longer one it names by its line range. It cannot see a list on a rendered page, which has no list markers, and there the agent can still stop a row early. The quotes it gives are still right.
 - If a site blocks the headless browser, or answers 403 to a `.md` page asked for directly, it stops and tells you. It does not try to get around the block. (A page asked as `.html` whose `.md` copy fails is read in the browser instead, as for any page with no copy.)
 - The agent has Bash and Read. A hook limits Bash to the agent's script and to `grep` on files in its install folder. It limits Read to that folder, and it checks each quote in the agent's report against the cached page, when the agent hands its report back with Claude Code's hand-back tool. The hook stops all other commands. It checks the text of each command before the command runs, so it is not an operating system sandbox.
-- No telemetry. Only the docs pages it fetches leave your machine.
+- The agent sends no telemetry of its own. It requests only the docs pages it reads, and a page opened in the headless browser also loads its own scripts and analytics from other hosts.
 
 How it reads each site: [the table above](#how-sf-docs-agent-reads-each-site). More detail: [docs/how-it-works.md](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/how-it-works.md)
 
