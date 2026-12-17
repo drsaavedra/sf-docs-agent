@@ -953,6 +953,25 @@ test('two reads waiting on one Specification tab both get its table', () => {
   assert.equal((r.out.match(/^200 .*\[specification\]/gm) ?? []).length, 2, r.out + r.err); // the second as a duplicate-of the first
 });
 
+test('a component page .md read after its Specification tab rendered gets the table too', () => {
+  // The guide page's twin is missing, so it renders after the tab and redirects to the component page: its .md read
+  // finds the tab already rendered, and must queue it again rather than keep the placeholder.
+  const base = 'https://developer.salesforce.com/docs/platform/lightning-component-reference/guide/lightning-button';
+  const md = '/docs/platform/lightning-component-reference/guide/lightning-button.md';
+  const moved = 'https://developer.salesforce.com/docs/platform/lwc/guide/old-button.html';
+  const body = '# Button\n\n::component-specification{component="button" model="lwc" namespace="lightning"}\n';
+  const r = fetched({ pages: { [`${base}.html?type=Specification`]: { sel: 'doc-specification-content', text: '# B\n\nstretch\tFull width.' },
+    [moved]: { text: 'Moved.', to: `${base}.html?type=Example` } },
+    raw: { [md]: body, '/docs/platform/lwc/guide/old-button.md': { status: 404, body: 'Not found' } } }, `https://developer.salesforce.com${md}`, moved);
+  const done = r.out.match(/^200 .*$/gm) ?? [];
+  assert.equal(done.length, 2, r.out + r.err);
+  assert.ok(done.every(l => l.includes('[specification]')), r.out + r.err);
+  const late = done.find(l => l.includes('old-button.html'));
+  const saved = readFileSync(join(r.cache, late.match(/ -> (\S+)$/)[1]), 'utf8');
+  assert.match(saved, /stretch\tFull width\./, saved);
+  assert.doesNotMatch(saved, /::component-specification/, saved);
+});
+
 test('a component page that opens on a ?type= tab reads its .md, which holds every tab', () => {
   const ref = 'https://developer.salesforce.com/docs/platform/lightning-component-reference/guide/lightning-button.html?type=Develop';
   const old = 'https://developer.salesforce.com/docs/component-library/bundle/lightning-button/documentation';
