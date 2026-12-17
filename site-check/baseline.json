@@ -1,7 +1,7 @@
 {
   "https://developer.salesforce.com/docs/llms.txt": {
     "status": 200,
-    "chars": 17094,
+    "chars": 17336,
     "kinds": "",
     "saved": true,
     "indexes": [
@@ -20,6 +20,7 @@
       "/docs/llms-data-ae.txt",
       "/docs/llms-data-cloud.txt",
       "/docs/llms-dataloader.txt",
+      "/docs/llms-dev-accessibility-stnd.txt",
       "/docs/llms-diagrams.txt",
       "/docs/llms-einstein-personalization.txt",
       "/docs/llms-einstein-vision-language.txt",
@@ -27,7 +28,6 @@
       "/docs/llms-genai.txt",
       "/docs/llms-graphql-api.txt",
       "/docs/llms-headless-experience-layer.txt",
-      "/docs/llms-headless-three-sixty.txt",
       "/docs/llms-hosted-mcp-servers.txt",
       "/docs/llms-industries-core.txt",
       "/docs/llms-industries-fsc-ins.txt",
@@ -77,7 +77,7 @@
   },
   "https://developer.salesforce.com/docs/llms-platform.txt": {
     "status": 200,
-    "chars": 410720,
+    "chars": 410996,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -112,7 +112,7 @@
   },
   "https://developer.salesforce.com/docs/llms-salesforcedx.txt": {
     "status": 200,
-    "chars": 118059,
+    "chars": 118264,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -132,7 +132,7 @@
   },
   "https://developer.salesforce.com/docs/llms-platform-obj-meta-tool.txt": {
     "status": 200,
-    "chars": 467963,
+    "chars": 468567,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -302,7 +302,7 @@
   },
   "https://help.salesforce.com/s/articleView?id=platform.no_such_article_xyz.htm&type=5": {
     "status": 200,
-    "chars": 1188,
+    "chars": 1243,
     "kinds": "body",
     "saved": false
   },
@@ -473,7 +473,7 @@
   },
   "https://developer.salesforce.com/docs/llms-commerce-cloud.txt": {
     "status": 200,
-    "chars": 928228,
+    "chars": 927103,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -515,7 +515,7 @@
   },
   "https://developer.salesforce.com/docs/llms-data-cloud.txt": {
     "status": 200,
-    "chars": 639866,
+    "chars": 640270,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -543,6 +543,15 @@
     "saved": true,
     "guides": [
       "/docs/platform/dataloader/guide"
+    ]
+  },
+  "https://developer.salesforce.com/docs/llms-dev-accessibility-stnd.txt": {
+    "status": 200,
+    "chars": 9436,
+    "kinds": "",
+    "saved": true,
+    "guides": [
+      "/docs/cross-cloud/accessibility-engineering-standards/guide"
     ]
   },
   "https://developer.salesforce.com/docs/llms-diagrams.txt": {
@@ -613,15 +622,6 @@
       "/docs/platform/hxl/references"
     ]
   },
-  "https://developer.salesforce.com/docs/llms-headless-three-sixty.txt": {
-    "status": 200,
-    "chars": 792,
-    "kinds": "",
-    "saved": true,
-    "guides": [
-      "/docs/platform/headless-get-started/guide"
-    ]
-  },
   "https://developer.salesforce.com/docs/llms-hosted-mcp-servers.txt": {
     "status": 200,
     "chars": 8722,
@@ -634,7 +634,7 @@
   },
   "https://developer.salesforce.com/docs/llms-industries-core.txt": {
     "status": 200,
-    "chars": 156433,
+    "chars": 156264,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -646,7 +646,7 @@
   },
   "https://developer.salesforce.com/docs/llms-industries-fsc-ins.txt": {
     "status": 200,
-    "chars": 286345,
+    "chars": 290708,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -656,7 +656,7 @@
   },
   "https://developer.salesforce.com/docs/llms-industries-health.txt": {
     "status": 200,
-    "chars": 275421,
+    "chars": 283964,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -694,7 +694,7 @@
   },
   "https://developer.salesforce.com/docs/llms-industries.txt": {
     "status": 200,
-    "chars": 571754,
+    "chars": 571902,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -761,7 +761,7 @@
   },
   "https://developer.salesforce.com/docs/llms-marketing-cloud-mobilepush.txt": {
     "status": 200,
-    "chars": 100049,
+    "chars": 101527,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -771,7 +771,7 @@
   },
   "https://developer.salesforce.com/docs/llms-marketing-cloud.txt": {
     "status": 200,
-    "chars": 310789,
+    "chars": 311830,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -786,6 +786,8 @@
       "/docs/marketing/marketing-cloud-growth/references",
       "/docs/marketing/marketing-cloud/guide",
       "/docs/marketing/marketing-cloud/references",
+      "/docs/marketing/mcae-mcp/guide",
+      "/docs/marketing/mcae-mcp/references",
       "/docs/marketing/mce-mcp/guide",
       "/docs/marketing/mce-mcp/references",
       "/docs/marketing/real-time-offer-management/guide",
