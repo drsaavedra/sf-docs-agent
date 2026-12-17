@@ -55,5 +55,8 @@ jobs:
             [ -s report.md ] || echo "The site check did not finish: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > report.md
           fi
           open=$(gh issue list --state open --search "in:title \"$title\"" --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
-          if [ -n "$open" ]; then gh issue comment "$open" --body-file report.md
-          else gh issue create --title "$title" --body-file report.md; fi
+          [ -n "$open" ] || { gh issue create --title "$title" --body-file report.md; exit 0; }
+          # A report the issue already ends with is not posted again.
+          last=$(gh issue view "$open" --json body,comments --jq 'if (.comments | length) > 0 then .comments[-1].body else .body end')
+          if [ "$last" = "$(cat report.md)" ]; then echo "issue $open already holds this report"
+          else gh issue comment "$open" --body-file report.md; fi
