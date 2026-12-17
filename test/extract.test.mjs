@@ -40,11 +40,13 @@ test('the encoded slashes in a Help script path are encoded twice, on a redirect
   // Help loads the article with scripts whose path holds JSON; a proxy that decodes %2F gets a 400 and a blank page.
   const help = 'https://help.salesforce.com/s/articleView?id=sf.x.htm&type=5', atlas = 'https://developer.salesforce.com/docs/atlas.en-us.x.meta/x/y.htm';
   const article = `<title>X</title><script src="/s/sfsites/l/%7Ba%2Fb%2fc%7D/app.js?u=%2Fs"></script><script src="/s/other%2Fpath.js"></script>
-    <div class="slds-text-longform">${para(3, 'article')}</div>`;
+    <script src="https://developer.salesforce.com/s/sfsites/l/a%2Fb.js"></script><div class="slds-text-longform">${para(3, 'article')}</div>`;
   for (const [url, more] of [[help, {}], [atlas, { [help]: article }]]) {
     const r = fetched(url, url === help ? article : `<script>location.href = ${JSON.stringify(help)}</script>`, more);
-    const asked = r.err.match(/(?<=^asked https:\/\/help\.salesforce\.com).+$/gm);
-    assert.deepEqual(asked, ['/s/sfsites/l/%7Ba%252Fb%252Fc%7D/app.js?u=%2Fs', '/s/other%2Fpath.js'], r.out + r.err);
+    const asked = r.err.match(/(?<=^asked https:\/\/).+$/gm);
+    assert.deepEqual(asked, ['help.salesforce.com/s/sfsites/l/%7Ba%252Fb%252Fc%7D/app.js?u=%2Fs', 'help.salesforce.com/s/other%2Fpath.js',
+      'developer.salesforce.com/s/sfsites/l/a%2Fb.js'], r.out + r.err);
+    assert.match(r.text, /article/, r.out + r.err); // and the page is read and saved, from either address
   }
 });
 
