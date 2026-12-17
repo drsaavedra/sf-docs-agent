@@ -85,8 +85,8 @@ export const run = urls => {
   if (!urls.length) return {}; // fetch-docs with no URL exits on its usage line
   const out = mkdtempSync(join(tmpdir(), 'sf-docs-site-check-'));
   try {
-    // The budget only stops new pages starting: the kill ends a hung one (Playwright traps SIGTERM), and three runs plus
-    // the two retry waits still fit the job's 70 minutes. A page started at 899 s can take about 90 s more.
+    // The budget only stops new pages starting: the kill ends a hung one (Playwright traps SIGTERM). Three runs, the two
+    // retry waits and the raw reads of new indexes fit the job's 70 minutes. A page started at 899 s can take ~90 s more.
     const r = spawnSync(process.execPath, [SCRIPT, '--out', out, '--budget', '900', ...urls], { encoding: 'utf8', timeout: 1100 * 1000, killSignal: 'SIGKILL' });
     // A cold run prints nothing on stderr unless something broke, so any of it goes to the log with the exit code.
     if (r.error || r.stderr) console.error(`fetch-docs exit ${r.status ?? r.signal}${r.error ? `: ${r.error.message}` : ''}\n${r.stderr ?? ''}`);
@@ -106,8 +106,9 @@ const rawOf = (u, p) => { const x = new URL(u);
 const HELP_ARTICLE = /^https:\/\/help\.salesforce\.com\/s\/articleView\?/;
 const LLMS = 'https://developer.salesforce.com/docs/llms.txt'; // the one index file that lists the per-product ones
 // The per-product indexes an llms.txt read lists, as URLs, less those URLS names: a guide moves without a sampled page.
+// Only developer.salesforce.com ones, since guidesOf reads only that host's links.
 export const products = r => (r?.indexes ?? []).map(p => p.startsWith('/') ? `https://developer.salesforce.com${p}` : p)
-  .filter(u => !URLS.includes(u));
+  .filter(u => u.startsWith('https://developer.salesforce.com/') && !URLS.includes(u));
 export const targets = r => [...URLS, ...products(r)]; // what a check of that llms.txt read fetches
 // The guides an index links to: /docs/atlas.<guide>.meta, else up to three folders under /docs (platform/lwc/guide).
 // A guide moved in or out changes the set, and so does a page at a new depth; an edited page does not.
@@ -158,15 +159,18 @@ const show = (r, none) => r ? `${r.status} ${r.chars} ${r.kinds || '(raw)'} ${r.
   + `${r.to ? ` to ${r.to}` : ''}${r.indexes === null ? ', saved llms.txt missing' : r.indexes ? `, ${r.indexes.length} indexes` : ''}`
   + `${r.guides === null ? ', saved index missing' : r.guides ? `, ${r.guides.length} guides` : ''}`
   + `${r.lists === false ? ', HELP_CHILD not listed: if Help renamed it, change HELP_CHILD, not a rerun' : r.lists === 0 ? ', index lists no sitemaps (an outage page?)' : r.lists === null ? ', saved index missing' : ''}` : none;
+// The entries of list a that list b lacks: one rule for the report and for drift.
+const gone = (a, b) => a.filter(x => !b.includes(x));
 // Which indexes or guides came or went, since a count alone does not say.
 export const moved = (was, now) => ['indexes', 'guides'].flatMap(k => { if (!was?.[k] || !now?.[k]) return [];
-  const a = new Set(was[k]), b = new Set(now[k]);
-  return [...[...b].filter(x => !a.has(x)).map(x => `+${x}`), ...[...a].filter(x => !b.has(x)).map(x => `-${x}`)]; }).join(' ');
+  return [...gone(now[k], was[k]).map(x => `+${x}`), ...gone(was[k], now[k]).map(x => `-${x}`)]; }).join(' ');
 // The page a landing URL names, as fetch-docs' sameDoc reads it (only a change there prints [redirected]): host, path
 // without a trailing slash, and ?id=. A value that is not a URL compares as text.
 const page = to => { const x = to && URL.canParse(to) && new URL(to); return x ? `${x.host}${x.pathname.replace(/\/$/, '')}?id=${x.searchParams.get('id') ?? ''}` : to ?? ''; };
+// An index or guide added is not drift, since the agent reads the live index; one dropped or an unreadable list is.
+const lost = (a, b) => a !== b && (!a || !b || gone(a, b).length > 0);
 export const drifted = (was, now) => !was || !now || now.status !== was.status || now.kinds !== was.kinds || now.saved !== was.saved
-  || now.kinds.includes('fallback') || now.links === 0 || page(now.to) !== page(was.to) || String(now.indexes) !== String(was.indexes) || String(now.guides) !== String(was.guides)
+  || now.kinds.includes('fallback') || now.links === 0 || page(now.to) !== page(was.to) || lost(was.indexes, now.indexes) || lost(was.guides, now.guides)
   || now.lists !== was.lists || (was.saved && was.chars > 0 && (now.chars < was.chars * BAND[0] || now.chars > was.chars * BAND[1]));
 
 // An outage page or a fallback read must never become the reference every later run is measured against.
@@ -174,17 +178,32 @@ export const unfit = (r, u) => r.status === 0 || r.kinds.includes('fallback') ||
   || r.guides === null || r.guides?.length === 0
   || r.lists === false || r.lists === 0 || r.lists === null || (!r.saved && !SHELLS.has(u));
 
-// Help serves a short outage page for minutes at a time (one outlasted a 60 s retry): refetch what drifted at 1 and
-// then 3 more minutes. A URL with no result line keeps its earlier read, so it stays drifted.
-export const retry = async (base, now, urls, refetch, sleep, waits = [60000, 180000]) => {
-  let bad = urls.filter(u => drifted(base[u], now[u]));
+// Help serves a short outage page for minutes at a time (one outlasted a 60 s retry): refetch what isBad flags (drift
+// from the baseline by default) at 1 and then 3 more minutes. A URL with no result line keeps its earlier read.
+export const retry = async (base, now, urls, refetch, sleep, waits = [60000, 180000], isBad = (u, r) => drifted(base[u], r[u])) => {
+  let bad = urls.filter(u => isBad(u, now));
   for (const wait of waits) {
     if (!bad.length) break;
     await sleep(wait);
     now = { ...now, ...(await refetch(bad)) }; // awaited, so an async refetch is merged, not its Promise
-    bad = bad.filter(u => drifted(base[u], now[u]));
+    bad = bad.filter(u => isBad(u, now));
   }
   return { now, bad };
+};
+// Indexes today's llms.txt lists that the baseline lacks.
+export const newIndexes = (llms, urls) => products(llms).filter(u => !urls.includes(u));
+// A new index is not drift, but one the agent cannot read is; every other URL is judged against the baseline.
+export const judge = (base, fresh) => (u, r) => fresh.includes(u) ? !r[u] || unfit(r[u], u) : drifted(base[u], r[u]);
+// One daily check: the baseline's URLs, then the indexes new to llms.txt, which share the retries. A run with no URL
+// is skipped, since it would clear the failure an earlier run recorded.
+export const check = async (base, fetch, sleep) => {
+  const urls = targets(base[LLMS]), first = fetch(urls), fresh = newIndexes(first[LLMS], urls);
+  if (fresh.length) Object.assign(first, fetch(fresh));
+  const { now, bad } = await retry(base, first, [...urls, ...fresh], fetch, sleep, undefined, judge(base, fresh));
+  // An llms.txt the retry healed can list indexes the first read missed: read those once.
+  const late = newIndexes(now[LLMS], [...urls, ...fresh]);
+  if (late.length) { fresh.push(...late); Object.assign(now, fetch(late)); bad.push(...late.filter(u => judge(base, fresh)(u, now))); }
+  return { urls, fresh, now, bad };
 };
 
 // Run only as a script: the tests import its functions without fetching anything. import.meta.url has symlinks resolved.
@@ -202,13 +221,11 @@ if (process.argv.includes('--update')) {
 }
 
 const base = JSON.parse(readFileSync(BASE, 'utf8'));
-// The baseline's index list, not today's: an index added or dropped is already llms.txt's drift.
-const urls = targets(base[LLMS]);
-const first = run(urls);
-const { now, bad } = await retry(base, first, urls, run, ms => new Promise(r => setTimeout(r, ms)));
+// A dropped index is llms.txt's drift; an added one fails only when unreadable, and is pinned at the next --update.
+const { urls, fresh, now, bad } = await check(base, run, ms => new Promise(r => setTimeout(r, ms)));
 console.log(bad.length
-  ? [`## ${bad.length} of ${urls.length} doc pages changed`, '', ...(broke ? [`The fetch itself failed, so a site change is not certain: ${broke}`, ''] : []), ...bad.flatMap(u => { const d = moved(base[u], now[u]);
-    return [`- ${u}`, `  - was: \`${show(base[u], 'not in baseline.json: run --update')}\``, `  - now: \`${show(now[u], 'no result line')}\``, ...(d ? [`  - moved: \`${d}\``] : [])]; })].join('\n')
-  : `All ${urls.length} doc pages read as in the baseline.`);
+  ? [`## ${bad.length} of ${urls.length + fresh.length} doc pages changed`, '', ...(broke ? [`The fetch itself failed, so a site change is not certain: ${broke}`, ''] : []), ...bad.flatMap(u => { const d = moved(base[u], now[u]);
+    return [`- ${u}`, `  - was: \`${show(base[u], fresh.includes(u) ? 'new in llms.txt, not read yet' : 'not in baseline.json: run --update')}\``, `  - now: \`${show(now[u], 'no result line')}\``, ...(d ? [`  - moved: \`${d}\``] : [])]; })].join('\n')
+  : `All ${urls.length} doc pages read as in the baseline${fresh.length ? `, and ${fresh.length} new ${fresh.length === 1 ? 'index' : 'indexes'} read` : ''}.`);
 process.exit(bad.length ? 1 : 0);
 }
