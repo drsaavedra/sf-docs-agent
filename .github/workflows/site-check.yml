@@ -1,6 +1,7 @@
 name: Site check
 
-# Daily, and on any push that changes the script or the site check. Only the daily run opens an issue.
+# Daily, and on any push that changes the script or the site check. Only the daily run opens an issue: 'Site check
+# failed' for drift or a run that did not finish, 'Site check: new guides to pin' for what the baseline lacks.
 on:
   schedule:
     - cron: '17 6 * * *'
@@ -30,6 +31,7 @@ jobs:
       - run: npm ci
       - run: npx playwright-core install --with-deps --only-shell chromium
       - name: Run the site check
+        id: check
         shell: bash
         run: |
           set +e
@@ -38,14 +40,23 @@ jobs:
           tee -a "$GITHUB_STEP_SUMMARY" < report.md
           exit $code
       - name: Open or update the issue
-        if: (failure() || cancelled()) && github.event_name == 'schedule'
+        if: always() && github.event_name == 'schedule'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.check.outcome }}
         run: |
-          title='Site check failed'
-          # Setup can fail before the site check writes a report: then the issue links the run instead.
-          [ -s report.md ] || echo "The site check did not finish: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > report.md
-          open=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
-          if [ -n "$open" ]; then gh issue comment "$open" --body-file report.md
-          else gh issue create --title "$title" --body-file report.md; fi
+          if [ "$OUTCOME" = success ]; then
+            grep -qx '## Not in the baseline yet' report.md || exit 0
+            title='Site check: new guides to pin'
+          else
+            title='Site check failed'
+            # Setup can fail before the site check writes a report: then the issue links the run instead.
+            [ -s report.md ] || echo "The site check did not finish: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > report.md
+          fi
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          [ -n "$open" ] || { gh issue create --title "$title" --body-file report.md; exit 0; }
+          # A pin list the issue already ends with is not posted again; a failure always is, since it may have come back.
+          if [ "$OUTCOME" = success ] && [ "$(gh issue view "$open" --json body,comments --jq 'if (.comments | length) > 0 then .comments[-1].body else .body end')" = "$(cat report.md)" ]
+          then echo "issue $open already holds this report"
+          else gh issue comment "$open" --body-file report.md; fi

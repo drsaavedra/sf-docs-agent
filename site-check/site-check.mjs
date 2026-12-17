@@ -161,6 +161,13 @@ const show = (r, none) => r ? `${r.status} ${r.chars} ${r.kinds || '(raw)'} ${r.
   + `${r.lists === false ? ', HELP_CHILD not listed: if Help renamed it, change HELP_CHILD, not a rerun' : r.lists === 0 ? ', index lists no sitemaps (an outage page?)' : r.lists === null ? ', saved index missing' : ''}` : none;
 // The entries of list a that list b lacks: one rule for the report and for drift.
 const gone = (a, b) => a.filter(x => !b.includes(x));
+// What a green run read that baseline.json does not pin: indexes or guides added to pinned URLs (a new index shows
+// as an addition to llms.txt).
+// The workflow opens a pin issue on PIN_HEADING, so a new guide gets watched once --update pins it.
+export const PIN_HEADING = '## Not in the baseline yet';
+export const unpinned = (base, now, urls) => urls.flatMap(u => {
+  const n = ['indexes', 'guides'].flatMap(k => base[u]?.[k] && now[u]?.[k] ? gone(now[u][k], base[u][k]) : []);
+  return n.length ? [`- ${u}: ${n.map(x => `+${x}`).join(' ')}`] : []; });
 // Which indexes or guides came or went, since a count alone does not say.
 export const moved = (was, now) => ['indexes', 'guides'].flatMap(k => { if (!was?.[k] || !now?.[k]) return [];
   return [...gone(now[k], was[k]).map(x => `+${x}`), ...gone(was[k], now[k]).map(x => `-${x}`)]; }).join(' ');
@@ -206,6 +213,13 @@ export const check = async (base, fetch, sleep) => {
   return { urls, fresh, now, bad };
 };
 
+// The run's markdown: what drifted, or a green line and what the baseline does not pin yet.
+export const report = (base, { urls, fresh, now, bad }, broke) => bad.length
+  ? [`## ${bad.length} of ${urls.length + fresh.length} doc pages changed`, '', ...(broke ? [`The fetch itself failed, so a site change is not certain: ${broke}`, ''] : []), ...bad.flatMap(u => { const d = moved(base[u], now[u]);
+    return [`- ${u}`, `  - was: \`${show(base[u], fresh.includes(u) ? 'new in llms.txt, not read yet' : 'not in baseline.json: run --update')}\``, `  - now: \`${show(now[u], 'no result line')}\``, ...(d ? [`  - moved: \`${d}\``] : [])]; })].join('\n')
+  : [`All ${urls.length} doc pages read as in the baseline${fresh.length ? `, and ${fresh.length} new ${fresh.length === 1 ? 'index' : 'indexes'} read` : ''}.`,
+    ...(pin => pin.length ? ['', PIN_HEADING, '', ...pin, '', 'Pin them with `node site-check/site-check.mjs --update`.'] : [])(unpinned(base, now, urls))].join('\n');
+
 // Run only as a script: the tests import its functions without fetching anything. import.meta.url has symlinks resolved.
 const entry = (() => { try { return pathToFileURL(realpathSync(process.argv[1])).href; } catch { return ''; } })(); // no file: imported
 if (import.meta.url === entry) {
@@ -223,9 +237,6 @@ if (process.argv.includes('--update')) {
 const base = JSON.parse(readFileSync(BASE, 'utf8'));
 // A dropped index is llms.txt's drift; an added one fails only when unreadable, and is pinned at the next --update.
 const { urls, fresh, now, bad } = await check(base, run, ms => new Promise(r => setTimeout(r, ms)));
-console.log(bad.length
-  ? [`## ${bad.length} of ${urls.length + fresh.length} doc pages changed`, '', ...(broke ? [`The fetch itself failed, so a site change is not certain: ${broke}`, ''] : []), ...bad.flatMap(u => { const d = moved(base[u], now[u]);
-    return [`- ${u}`, `  - was: \`${show(base[u], fresh.includes(u) ? 'new in llms.txt, not read yet' : 'not in baseline.json: run --update')}\``, `  - now: \`${show(now[u], 'no result line')}\``, ...(d ? [`  - moved: \`${d}\``] : [])]; })].join('\n')
-  : `All ${urls.length} doc pages read as in the baseline${fresh.length ? `, and ${fresh.length} new ${fresh.length === 1 ? 'index' : 'indexes'} read` : ''}.`);
+console.log(report(base, { urls, fresh, now, bad }, broke));
 process.exit(bad.length ? 1 : 0);
 }
