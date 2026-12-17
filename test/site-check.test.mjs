@@ -177,7 +177,7 @@ test('a redirect that lands on a different page is drift, though kinds and size 
   assert.equal(drifted(help('not a url'), help('https://developer.salesforce.com/docs/p/x.html')), true);
 });
 
-test('the set of per-product indexes in llms.txt is pinned, its descriptions are not', () => {
+test('an index dropped from llms.txt is drift, one added or a new description is not', () => {
   const out = tempDir('site-check-test-'), u = 'https://developer.salesforce.com/docs/llms.txt';
   mkdirSync(join(out, 'developer.salesforce.com/docs'), { recursive: true });
   const read = text => { writeFileSync(join(out, 'developer.salesforce.com/docs/llms.txt'), text);
@@ -185,7 +185,7 @@ test('the set of per-product indexes in llms.txt is pinned, its descriptions are
   const was = read('- [Apex](https://developer.salesforce.com/docs/llms-apex.txt): Apex\n- [LWC](/docs/llms-lwc.txt): LWC\n');
   assert.deepEqual(was.indexes, ['/docs/llms-apex.txt', '/docs/llms-lwc.txt']);
   assert.equal(drifted(was, read('- [LWC](/docs/llms-lwc.txt): Lightning Web Components\n- [Apex](https://developer.salesforce.com/docs/llms-apex.txt): The Apex guide\n')), false);
-  assert.equal(drifted(was, read('- [Apex](/docs/llms-apex.txt)\n- [LWC](/docs/llms-lwc.txt)\n- [Obj](/docs/llms-platform-obj.txt)\n')), true);
+  assert.equal(drifted(was, read('- [Apex](/docs/llms-apex.txt)\n- [LWC](/docs/llms-lwc.txt)\n- [Obj](/docs/llms-platform-obj.txt)\n')), false);
   assert.equal(drifted(was, read('- [Apex](/docs/llms-apex.txt)\n')), true);
   assert.equal(moved(was, read('- [Apex](/docs/llms-apex.txt)\n- [Obj](/docs/llms-platform-obj.txt)\n')), '+/docs/llms-platform-obj.txt -/docs/llms-lwc.txt');
   const none = read('# Salesforce Developers\n');
@@ -200,7 +200,7 @@ test('the set of per-product indexes in llms.txt is pinned, its descriptions are
   assert.deepEqual(read('[a](http://developer.salesforce.com/docs/llms-apex.txt) [b](/docs/llms-lwc.txt)').indexes, was.indexes); // one index, any scheme
 });
 
-test('the guides a product index links to are pinned, its pages are not', () => {
+test('a guide dropped from a product index is drift, a guide added or a page changed is not', () => {
   const out = tempDir('site-check-test-'), u = 'https://developer.salesforce.com/docs/llms-x.txt';
   mkdirSync(join(out, 'developer.salesforce.com/docs'), { recursive: true });
   const read = text => { writeFileSync(join(out, 'developer.salesforce.com/docs/llms-x.txt'), text);
@@ -208,10 +208,12 @@ test('the guides a product index links to are pinned, its pages are not', () => 
   const D = 'https://developer.salesforce.com/docs';
   const was = read(`- [A](${D}/platform/connect-rest-api/guide/a.md)\n- [B](${D}/atlas.en-us.apexcode.meta/apexcode/b.htm)\n`);
   assert.deepEqual(was.guides, ['/docs/atlas.en-us.apexcode.meta', '/docs/platform/connect-rest-api/guide']);
-  // Another page, or a page gone, in a guide already listed is not drift; a guide moved in is.
+  // Another page, or a page gone, in a guide already listed is not drift, and nor is a guide added.
   assert.equal(drifted(was, read(`- [A](${D}/platform/connect-rest-api/guide/c.md#x)\n- [B](${D}/atlas.en-us.apexcode.meta/apexcode/d.htm)\n`)), false);
   const grown = read(`- [A](${D}/platform/connect-rest-api/guide/a.md)\n- [B](${D}/atlas.en-us.apexcode.meta/apexcode/b.htm)\n- [U](${D}/platform/user-interface/guide/u.md)\n`);
-  assert.deepEqual([drifted(was, grown), moved(was, grown)], [true, '+/docs/platform/user-interface/guide']);
+  assert.deepEqual([drifted(was, grown), moved(was, grown)], [false, '+/docs/platform/user-interface/guide']);
+  const dropped = read(`- [A](${D}/platform/connect-rest-api/guide/a.md)\n- [U](${D}/platform/user-interface/guide/u.md)\n`);
+  assert.deepEqual([drifted(was, dropped), moved(was, dropped)], [true, '+/docs/platform/user-interface/guide -/docs/atlas.en-us.apexcode.meta']);
   // A relative link counts as its absolute form does, as llms.txt's own index links do.
   assert.deepEqual(read(`- [R](/docs/platform/connect-rest-api/guide/r.md)\n- [B](${D}/atlas.en-us.apexcode.meta/apexcode/b.htm)\n`).guides, was.guides);
   // A product one folder under /docs (mytrust-api) is one guide, so its next page is not drift either.

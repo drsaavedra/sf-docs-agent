@@ -165,8 +165,10 @@ export const moved = (was, now) => ['indexes', 'guides'].flatMap(k => { if (!was
 // The page a landing URL names, as fetch-docs' sameDoc reads it (only a change there prints [redirected]): host, path
 // without a trailing slash, and ?id=. A value that is not a URL compares as text.
 const page = to => { const x = to && URL.canParse(to) && new URL(to); return x ? `${x.host}${x.pathname.replace(/\/$/, '')}?id=${x.searchParams.get('id') ?? ''}` : to ?? ''; };
+// An index or guide added is not drift, since the agent reads the live index; one dropped or an unreadable list is.
+const lost = (a, b) => a !== b && (!a || !b || a.some(x => !b.includes(x)));
 export const drifted = (was, now) => !was || !now || now.status !== was.status || now.kinds !== was.kinds || now.saved !== was.saved
-  || now.kinds.includes('fallback') || now.links === 0 || page(now.to) !== page(was.to) || String(now.indexes) !== String(was.indexes) || String(now.guides) !== String(was.guides)
+  || now.kinds.includes('fallback') || now.links === 0 || page(now.to) !== page(was.to) || lost(was.indexes, now.indexes) || lost(was.guides, now.guides)
   || now.lists !== was.lists || (was.saved && was.chars > 0 && (now.chars < was.chars * BAND[0] || now.chars > was.chars * BAND[1]));
 
 // An outage page or a fallback read must never become the reference every later run is measured against.
