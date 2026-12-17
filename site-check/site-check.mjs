@@ -189,8 +189,8 @@ export const retry = async (base, now, urls, refetch, sleep, waits = [60000, 180
   }
   return { now, bad };
 };
-// Indexes today's llms.txt lists that the baseline lacks.
-export const newIndexes = (llms, urls) => products(llms).filter(u => !urls.includes(u));
+// Indexes today's llms.txt lists that the baseline lacks. Only developer.salesforce.com ones: guidesOf reads that host.
+export const newIndexes = (llms, urls) => products(llms).filter(u => u.startsWith('https://developer.salesforce.com/') && !urls.includes(u));
 // A new index is not drift, but one the agent cannot read is; every other URL is judged against the baseline.
 export const judge = (base, fresh) => (u, r) => fresh.includes(u) ? !r[u] || unfit(r[u], u) : drifted(base[u], r[u]);
 
