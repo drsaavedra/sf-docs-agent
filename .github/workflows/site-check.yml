@@ -1,6 +1,7 @@
 name: Site check
 
-# Daily, and on any push that changes the script or the site check. Only the daily run opens an issue.
+# Daily, and on any push that changes the script or the site check. Only the daily run opens an issue: 'Site check
+# failed' for a page the agent cannot reach, 'Site check: new guides to pin' for what the baseline does not pin yet.
 on:
   schedule:
     - cron: '17 6 * * *'
@@ -30,6 +31,7 @@ jobs:
       - run: npm ci
       - run: npx playwright-core install --with-deps --only-shell chromium
       - name: Run the site check
+        id: check
         shell: bash
         run: |
           set +e
@@ -38,14 +40,20 @@ jobs:
           tee -a "$GITHUB_STEP_SUMMARY" < report.md
           exit $code
       - name: Open or update the issue
-        if: (failure() || cancelled()) && github.event_name == 'schedule'
+        if: always() && github.event_name == 'schedule'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.check.outcome }}
         run: |
-          title='Site check failed'
-          # Setup can fail before the site check writes a report: then the issue links the run instead.
-          [ -s report.md ] || echo "The site check did not finish: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > report.md
-          open=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ "$OUTCOME" = success ]; then
+            grep -q '^## Not in the baseline yet' report.md || exit 0
+            title='Site check: new guides to pin'
+          else
+            title='Site check failed'
+            # Setup can fail before the site check writes a report: then the issue links the run instead.
+            [ -s report.md ] || echo "The site check did not finish: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > report.md
+          fi
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
           if [ -n "$open" ]; then gh issue comment "$open" --body-file report.md
           else gh issue create --title "$title" --body-file report.md; fi
