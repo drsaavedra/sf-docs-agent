@@ -85,8 +85,13 @@ The table of every site, and how the agent reads each one, is in the [README](ht
 - If a site starts blocking the headless browser, or answers 403 to a `.md` page asked for directly, the agent stops
   and reports it. It does not try to get around the block. A page asked as `.html` whose `.md` copy fails is rendered
   instead, as any page with no copy is.
-- What leaves your machine: the pages the agent fetches from those sites. No telemetry. Installing downloads
-  `playwright-core` from npm and, if you agree, Chromium from Playwright's servers.
+- A Help article loads through scripts whose address holds an encoded slash. Some proxies decode it, and Help then
+  answers 400 and the article stays blank, so the script encodes that slash twice. Help reads both forms the same
+  today (measured 2026-12-17), which Salesforce does not document. If that stops, the daily site check fails on its
+  Help articles.
+- What leaves your machine: the pages the agent fetches from those sites, and what a rendered page loads by itself,
+  such as scripts and analytics from other hosts. The agent sends no telemetry of its own. Installing downloads
+  the agent from GitHub, `playwright-core` from npm and, if you agree, Chromium from Playwright's servers.
 - A `PreToolUse` hook (`guard.mjs`, named in the agent file) limits Read to the install folder. It limits Bash to the
   script and to `grep` on absolute paths in that folder. grep can use only short options, a command can have no
   unquoted wildcards or `#`, and commands can join only with `&&`. The only redirect it allows is `2>&1`. The only

@@ -649,6 +649,9 @@ try {
     if (Date.now() >= deadline) { if (spec) unfilled('time limit'); else skip(u.href); continue; }
     if (!await launch()) { if (spec) unfilled('no browser'); else skip(u.href, 'no browser'); continue; }
     const page = await browser.newPage();
+    // Help answers 400 to its own app scripts when a proxy decodes the %2F in their path, and the article stays blank.
+    // Encoded twice, the slash survives such a proxy, and Help reads both forms the same. Set on every page: another site can redirect to Help.
+    await page.route(/^https:\/\/help\.salesforce\.com\/s\/sfsites\/l\/[^?]*%2F/i, r => r.fallback({ url: r.request().url().replace(/^[^?]+/, p => p.replace(/%2F/gi, '%252F')) }));
     let navErr = '';
     const nav = await page.goto(u.href, { waitUntil: 'load', timeout: 45000 }).catch(e => { navErr = e.message.split('\n')[0]; return null; });
     // The table renders in a shadow root after load: up to 20 s, as for any page. A miss keeps the .md as read.

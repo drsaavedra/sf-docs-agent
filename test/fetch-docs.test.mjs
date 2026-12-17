@@ -40,7 +40,7 @@ globalThis.fetch = async (u, init) => { const { pathname, search } = new URL(u),
 export const chromium = { launch: async () => { console.error('launched'); if (process.env.NO_LAUNCH) throw new Error('no chromium'); return { close: async () => {}, newPage: async () => { let at = '', seen = false; return {
   goto: async u => { at = u; if (pages[u]?.navErr) throw new Error(pages[u].navErr); return { status: () => pages[u]?.status ?? 200 }; },
   url: () => (!seen && pages[at]?.first) || pages[at]?.to || at,
-  waitForTimeout: async ms => { skew += ms; }, close: async () => {},
+  waitForTimeout: async ms => { skew += ms; }, close: async () => {}, route: async () => {},
   evaluate: async (f, a) => {
     console.error('rendered'); seen = true;
     const t = pages[at].text, n = pages[at].n = (pages[at].n ?? -1) + 1;

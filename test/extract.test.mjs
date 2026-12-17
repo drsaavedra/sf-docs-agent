@@ -14,12 +14,13 @@ let skew = 0;
 Date.now = () => now() + skew;
 export const chromium = { launch: async o => { const b = await real.launch(o); return { close: () => b.close(), newPage: async () => {
   const p = await b.newPage();
-  await p.route('**/*', r => r.fulfill({ contentType: 'text/html', body: html[r.request().url()] ?? '<html></html>' }));
+  await p.route('**/*', r => { const u = r.request().url(), js = r.request().resourceType() === 'script'; if (js) console.error('asked ' + u);
+    return r.fulfill({ contentType: js ? 'text/javascript' : 'text/html', body: js ? '' : html[u] ?? '<html></html>' }); });
   p.waitForTimeout = async ms => { skew += ms; };
   return p;
 } }; } };`;
-const fetched = (url, html) => {
-  const r = withStub(STUB, { HTML: JSON.stringify({ [url]: html }) }, null, url), file = r.out.match(/ -> (\S+)/)?.[1];
+const fetched = (url, html, more = {}) => {
+  const r = withStub(STUB, { HTML: JSON.stringify({ [url]: html, ...more }) }, null, url), file = r.out.match(/ -> (\S+)/)?.[1];
   return { ...r, file: file && join(r.cache, file), text: file ? readFileSync(join(r.cache, file), 'utf8') : '' };
 };
 const para = (n, word) => Array.from({ length: n }, () => `<p>${`${word} `.repeat(20)}</p>`).join('');
@@ -33,6 +34,20 @@ test('a Help page links itself with &language= added: that link is left out, ano
   const links = readFileSync(`${r.file}.links.txt`, 'utf8');
   assert.match(links, /id=sf\.y\.htm/, r.out + r.err);
   assert.doesNotMatch(links, /id=sf\.x\.htm/);
+});
+
+test('the encoded slashes in a Help script path are encoded twice, on a redirect to Help too', () => {
+  // Help loads the article with scripts whose path holds JSON; a proxy that decodes %2F gets a 400 and a blank page.
+  const help = 'https://help.salesforce.com/s/articleView?id=sf.x.htm&type=5', atlas = 'https://developer.salesforce.com/docs/atlas.en-us.x.meta/x/y.htm';
+  const article = `<title>X</title><script src="/s/sfsites/l/%7Ba%2Fb%2fc%7D/app.js?u=%2Fs"></script><script src="/s/other%2Fpath.js"></script>
+    <script src="https://developer.salesforce.com/s/sfsites/l/a%2Fb.js"></script><div class="slds-text-longform">${para(3, 'article')}</div>`;
+  for (const [url, more] of [[help, {}], [atlas, { [help]: article }]]) {
+    const r = fetched(url, url === help ? article : `<script>location.href = ${JSON.stringify(help)}</script>`, more);
+    const asked = r.err.match(/(?<=^asked https:\/\/).+$/gm);
+    assert.deepEqual(asked, ['help.salesforce.com/s/sfsites/l/%7Ba%252Fb%252Fc%7D/app.js?u=%2Fs', 'help.salesforce.com/s/other%2Fpath.js',
+      'developer.salesforce.com/s/sfsites/l/a%2Fb.js'], r.out + r.err);
+    assert.match(r.text, /article/, r.out + r.err); // and the page is read and saved, from either address
+  }
 });
 
 test('with no known container the fallback takes the block with the most text, outside nav', () => {
