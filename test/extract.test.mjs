@@ -14,7 +14,8 @@ let skew = 0;
 Date.now = () => now() + skew;
 export const chromium = { launch: async o => { const b = await real.launch(o); return { close: () => b.close(), newPage: async () => {
   const p = await b.newPage();
-  await p.route('**/*', r => r.fulfill({ contentType: 'text/html', body: html[r.request().url()] ?? '<html></html>' }));
+  await p.route('**/*', r => { const u = r.request().url(); if (u.endsWith('.js')) console.error('asked ' + u);
+    return r.fulfill({ contentType: u.endsWith('.js') ? 'text/javascript' : 'text/html', body: html[u] ?? (u.endsWith('.js') ? '' : '<html></html>') }); });
   p.waitForTimeout = async ms => { skew += ms; };
   return p;
 } }; } };`;
@@ -33,6 +34,16 @@ test('a Help page links itself with &language= added: that link is left out, ano
   const links = readFileSync(`${r.file}.links.txt`, 'utf8');
   assert.match(links, /id=sf\.y\.htm/, r.out + r.err);
   assert.doesNotMatch(links, /id=sf\.x\.htm/);
+});
+
+test('a Help script address keeps its encoded slash through a proxy that decodes %2F once', () => {
+  // Help loads the article with scripts whose path holds JSON; with %2F decoded to / it answers 400 and the page stays blank.
+  const url = 'https://help.salesforce.com/s/articleView?id=sf.x.htm&type=5';
+  const r = fetched(url, `<title>X</title><script src="/s/sfsites/l/%7B%22app%22%3A%22a%2Fb%22%7D/app.js"></script><script src="/s/other%2Fpath.js"></script>
+    <div class="slds-text-longform">${para(3, 'article')}</div>`);
+  assert.ok(r.file, r.out + r.err);
+  assert.match(r.err, /^asked https:\/\/help\.salesforce\.com\/s\/sfsites\/l\/%7B%22app%22%3A%22a%252Fb%22%7D\/app\.js$/m, r.err);
+  assert.match(r.err, /^asked https:\/\/help\.salesforce\.com\/s\/other%2Fpath\.js$/m, r.err); // any other address goes out as it is
 });
 
 test('with no known container the fallback takes the block with the most text, outside nav', () => {
