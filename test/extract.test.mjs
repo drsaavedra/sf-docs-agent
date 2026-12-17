@@ -14,13 +14,13 @@ let skew = 0;
 Date.now = () => now() + skew;
 export const chromium = { launch: async o => { const b = await real.launch(o); return { close: () => b.close(), newPage: async () => {
   const p = await b.newPage();
-  await p.route('**/*', r => { const u = r.request().url(); if (u.endsWith('.js')) console.error('asked ' + u);
-    return r.fulfill({ contentType: u.endsWith('.js') ? 'text/javascript' : 'text/html', body: html[u] ?? (u.endsWith('.js') ? '' : '<html></html>') }); });
+  await p.route('**/*', r => { const u = r.request().url(), js = r.request().resourceType() === 'script'; if (js) console.error('asked ' + u);
+    return r.fulfill({ contentType: js ? 'text/javascript' : 'text/html', body: js ? '' : html[u] ?? '<html></html>' }); });
   p.waitForTimeout = async ms => { skew += ms; };
   return p;
 } }; } };`;
-const fetched = (url, html) => {
-  const r = withStub(STUB, { HTML: JSON.stringify({ [url]: html }) }, null, url), file = r.out.match(/ -> (\S+)/)?.[1];
+const fetched = (url, html, more = {}) => {
+  const r = withStub(STUB, { HTML: JSON.stringify({ [url]: html, ...more }) }, null, url), file = r.out.match(/ -> (\S+)/)?.[1];
   return { ...r, file: file && join(r.cache, file), text: file ? readFileSync(join(r.cache, file), 'utf8') : '' };
 };
 const para = (n, word) => Array.from({ length: n }, () => `<p>${`${word} `.repeat(20)}</p>`).join('');
@@ -36,14 +36,16 @@ test('a Help page links itself with &language= added: that link is left out, ano
   assert.doesNotMatch(links, /id=sf\.x\.htm/);
 });
 
-test('a Help script address keeps its encoded slash through a proxy that decodes %2F once', () => {
-  // Help loads the article with scripts whose path holds JSON; with %2F decoded to / it answers 400 and the page stays blank.
-  const url = 'https://help.salesforce.com/s/articleView?id=sf.x.htm&type=5';
-  const r = fetched(url, `<title>X</title><script src="/s/sfsites/l/%7B%22app%22%3A%22a%2Fb%22%7D/app.js"></script><script src="/s/other%2Fpath.js"></script>
-    <div class="slds-text-longform">${para(3, 'article')}</div>`);
-  assert.ok(r.file, r.out + r.err);
-  assert.match(r.err, /^asked https:\/\/help\.salesforce\.com\/s\/sfsites\/l\/%7B%22app%22%3A%22a%252Fb%22%7D\/app\.js$/m, r.err);
-  assert.match(r.err, /^asked https:\/\/help\.salesforce\.com\/s\/other%2Fpath\.js$/m, r.err); // any other address goes out as it is
+test('the encoded slashes in a Help script path are encoded twice, on a redirect to Help too', () => {
+  // Help loads the article with scripts whose path holds JSON; a proxy that decodes %2F gets a 400 and a blank page.
+  const help = 'https://help.salesforce.com/s/articleView?id=sf.x.htm&type=5', atlas = 'https://developer.salesforce.com/docs/atlas.en-us.x.meta/x/y.htm';
+  const article = `<title>X</title><script src="/s/sfsites/l/%7Ba%2Fb%2fc%7D/app.js?u=%2Fs"></script><script src="/s/other%2Fpath.js"></script>
+    <div class="slds-text-longform">${para(3, 'article')}</div>`;
+  for (const [url, more] of [[help, {}], [atlas, { [help]: article }]]) {
+    const r = fetched(url, url === help ? article : `<script>location.href = ${JSON.stringify(help)}</script>`, more);
+    const asked = r.err.match(/(?<=^asked https:\/\/help\.salesforce\.com).+$/gm);
+    assert.deepEqual(asked, ['/s/sfsites/l/%7Ba%252Fb%252Fc%7D/app.js?u=%2Fs', '/s/other%2Fpath.js'], r.out + r.err);
+  }
 });
 
 test('with no known container the fallback takes the block with the most text, outside nav', () => {
