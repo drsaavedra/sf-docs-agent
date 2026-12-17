@@ -179,15 +179,21 @@ export const unfit = (r, u) => r.status === 0 || r.kinds.includes('fallback') ||
 
 // Help serves a short outage page for minutes at a time (one outlasted a 60 s retry): refetch what drifted at 1 and
 // then 3 more minutes. A URL with no result line keeps its earlier read, so it stays drifted.
-export const retry = async (base, now, urls, refetch, sleep, waits = [60000, 180000]) => {
-  let bad = urls.filter(u => drifted(base[u], now[u]));
+export const retry = async (base, now, urls, refetch, sleep, waits = [60000, 180000], isBad = (u, r) => drifted(base[u], r[u])) => {
+  let bad = urls.filter(u => isBad(u, now));
   for (const wait of waits) {
     if (!bad.length) break;
     await sleep(wait);
     now = { ...now, ...(await refetch(bad)) }; // awaited, so an async refetch is merged, not its Promise
-    bad = bad.filter(u => drifted(base[u], now[u]));
+    bad = bad.filter(u => isBad(u, now));
   }
   return { now, bad };
+};
+// Indexes today's llms.txt lists that the baseline lacks: new is not drift, but one the agent cannot read is.
+export const checkNew = async (llms, urls, refetch, sleep, waits) => {
+  const extra = products(llms).filter(u => !urls.includes(u));
+  if (!extra.length) return { extra, now: {}, bad: [] };
+  return { extra, ...(await retry({}, await refetch(extra), extra, refetch, sleep, waits, (u, r) => !r[u] || unfit(r[u], u))) };
 };
 
 // Run only as a script: the tests import its functions without fetching anything. import.meta.url has symlinks resolved.
@@ -205,13 +211,17 @@ if (process.argv.includes('--update')) {
 }
 
 const base = JSON.parse(readFileSync(BASE, 'utf8'));
-// The baseline's index list, not today's: a dropped index is llms.txt's drift; an added one is fetched only after --update.
-const urls = targets(base[LLMS]);
+// The baseline's index list, then any index today's llms.txt adds: a dropped index is llms.txt's drift, an added one
+// fails only when unreadable, and its guides are pinned at the next --update.
+const urls = targets(base[LLMS]), sleep = ms => new Promise(r => setTimeout(r, ms));
 const first = run(urls);
-const { now, bad } = await retry(base, first, urls, run, ms => new Promise(r => setTimeout(r, ms)));
+const pinned = await retry(base, first, urls, run, sleep), brokeFirst = broke;
+const fresh = await checkNew(pinned.now[LLMS], urls, run, sleep);
+broke = [brokeFirst, fresh.extra.length && broke].filter(Boolean).join('; ');
+const now = { ...pinned.now, ...fresh.now }, bad = [...pinned.bad, ...fresh.bad], total = urls.length + fresh.extra.length;
 console.log(bad.length
-  ? [`## ${bad.length} of ${urls.length} doc pages changed`, '', ...(broke ? [`The fetch itself failed, so a site change is not certain: ${broke}`, ''] : []), ...bad.flatMap(u => { const d = moved(base[u], now[u]);
+  ? [`## ${bad.length} of ${total} doc pages changed`, '', ...(broke ? [`The fetch itself failed, so a site change is not certain: ${broke}`, ''] : []), ...bad.flatMap(u => { const d = moved(base[u], now[u]);
     return [`- ${u}`, `  - was: \`${show(base[u], 'not in baseline.json: run --update')}\``, `  - now: \`${show(now[u], 'no result line')}\``, ...(d ? [`  - moved: \`${d}\``] : [])]; })].join('\n')
-  : `All ${urls.length} doc pages read as in the baseline.`);
+  : `All ${urls.length} doc pages read as in the baseline${fresh.extra.length ? `, and ${fresh.extra.length} new indexes read` : ''}.`);
 process.exit(bad.length ? 1 : 0);
 }
