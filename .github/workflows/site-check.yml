@@ -1,7 +1,7 @@
 name: Site check
 
 # Daily, and on any push that changes the script or the site check. Only the daily run opens an issue: 'Site check
-# failed' for a page the agent cannot reach, 'Site check: new guides to pin' for what the baseline does not pin yet.
+# failed' for drift or a run that did not finish, 'Site check: new guides to pin' for what the baseline lacks.
 on:
   schedule:
     - cron: '17 6 * * *'
