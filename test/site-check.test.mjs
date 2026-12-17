@@ -115,6 +115,10 @@ test('a daily check reads the indexes new to llms.txt and fails only on an unrea
   assert.deepEqual([ok.fresh, ok.bad], [[N], []]);
   assert.deepEqual((await check(base, site({ ...today, [N]: missing }), () => {})).bad, [N]);
   assert.deepEqual((await check(base, site(base), () => {})).fresh, []); // nothing new, nothing extra fetched
+  // An outage read of llms.txt hides the new index until the retry heals it; it is still read.
+  let calls = 0; const healing = urls => site({ ...today, [N]: missing, ...(calls++ ? {} : { [L]: { ...page, indexes: null } }) })(urls);
+  const late = await check(base, healing, () => {});
+  assert.deepEqual([late.fresh, late.bad], [[N], [N]]);
 });
 
 test('a saved Help article whose sidecar holds no article links is drift, and never a baseline', () => {

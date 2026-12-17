@@ -199,7 +199,11 @@ export const judge = (base, fresh) => (u, r) => fresh.includes(u) ? !r[u] || unf
 export const check = async (base, fetch, sleep) => {
   const urls = targets(base[LLMS]), first = fetch(urls), fresh = newIndexes(first[LLMS], urls);
   if (fresh.length) Object.assign(first, fetch(fresh));
-  return { urls, fresh, ...(await retry(base, first, [...urls, ...fresh], fetch, sleep, undefined, judge(base, fresh))) };
+  const { now, bad } = await retry(base, first, [...urls, ...fresh], fetch, sleep, undefined, judge(base, fresh));
+  // An llms.txt the retry healed can list indexes the first read missed: read those once.
+  const late = newIndexes(now[LLMS], [...urls, ...fresh]);
+  if (late.length) { fresh.push(...late); Object.assign(now, fetch(late)); bad.push(...late.filter(u => judge(base, fresh)(u, now))); }
+  return { urls, fresh, now, bad };
 };
 
 // Run only as a script: the tests import its functions without fetching anything. import.meta.url has symlinks resolved.
