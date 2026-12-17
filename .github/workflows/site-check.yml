@@ -47,7 +47,7 @@ jobs:
           OUTCOME: ${{ steps.check.outcome }}
         run: |
           if [ "$OUTCOME" = success ]; then
-            grep -q '^## Not in the baseline yet' report.md || exit 0
+            grep -qx '## Not in the baseline yet' report.md || exit 0
             title='Site check: new guides to pin'
           else
             title='Site check failed'

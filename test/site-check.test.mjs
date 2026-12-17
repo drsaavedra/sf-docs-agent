@@ -139,7 +139,7 @@ test('the pin section appears only on a green run with additions, under the head
   assert.doesNotMatch(report(base, { urls: [X], fresh: [], now: base, bad: [] }, ''), /Not in the baseline/);
   assert.doesNotMatch(report(base, { urls: [X], fresh: [], now: grown, bad: [X] }, ''), /Not in the baseline/); // a red run is the failure issue
   const yml = readFileSync(new URL('../.github/workflows/site-check.yml', import.meta.url), 'utf8');
-  assert.ok(yml.includes(`grep -q '^${PIN_HEADING}' report.md`), 'site-check.yml greps for PIN_HEADING');
+  assert.ok(yml.includes(`grep -qx '${PIN_HEADING}' report.md`), 'site-check.yml greps for PIN_HEADING as a whole line');
 });
 
 test('a saved Help article whose sidecar holds no article links is drift, and never a baseline', () => {
