@@ -218,7 +218,7 @@ broke = [brokeFirst, broke].filter(Boolean).join('; ');
 const { now, bad } = await retry(base, first, [...urls, ...fresh], run, ms => new Promise(r => setTimeout(r, ms)), undefined, judge(base, fresh));
 console.log(bad.length
   ? [`## ${bad.length} of ${urls.length + fresh.length} doc pages changed`, '', ...(broke ? [`The fetch itself failed, so a site change is not certain: ${broke}`, ''] : []), ...bad.flatMap(u => { const d = moved(base[u], now[u]);
-    return [`- ${u}`, `  - was: \`${show(base[u], 'not in baseline.json: run --update')}\``, `  - now: \`${show(now[u], 'no result line')}\``, ...(d ? [`  - moved: \`${d}\``] : [])]; })].join('\n')
+    return [`- ${u}`, `  - was: \`${show(base[u], fresh.includes(u) ? 'new in llms.txt, not read yet' : 'not in baseline.json: run --update')}\``, `  - now: \`${show(now[u], 'no result line')}\``, ...(d ? [`  - moved: \`${d}\``] : [])]; })].join('\n')
   : `All ${urls.length} doc pages read as in the baseline${fresh.length ? `, and ${fresh.length} new indexes read` : ''}.`);
 process.exit(bad.length ? 1 : 0);
 }
