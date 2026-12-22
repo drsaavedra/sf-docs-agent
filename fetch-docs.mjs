@@ -310,8 +310,10 @@ const grep = (file, t) => {
 };
 
 // A cache file by real path, so no symlink leads out: its real path, and its path inside the cache or null when outside.
+let root; // the cache's real path, resolved once
 const located = f => {
-  const real = realpathSync(f), inside = relative(realpathSync(out), real);
+  root ??= realpathSync(out);
+  const real = realpathSync(f), inside = relative(root, real);
   return { real, inside: inside.startsWith('..') || isAbsolute(inside) ? null : inside };
 };
 
