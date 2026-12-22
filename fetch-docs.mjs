@@ -311,7 +311,7 @@ const grep = (file, t) => {
 
 // --quote: the agent picks line numbers, the script copies the lines, so quotes are verbatim by construction.
 if (args[0] === '--quote') {
-  const files = new Map(), ev = []; // real path -> the page's URL
+  const files = new Map(), ev = []; // real path -> its [n] and the page's URL
   for (const spec of args.slice(1)) {
     const m = spec.match(/^(.+):(\d+(?:,\d+)*)$/); // greedy: a Windows C:\... colon stays in the path
     if (!m) { console.error(`not <cache file>:<line>[,<line>...]: ${spec}`); continue; }
@@ -324,14 +324,14 @@ if (args[0] === '--quote') {
       else why = 'outside the cache';
     } catch (e) { why = e.message; }
     if (!lines[0]?.startsWith('Source: ')) { console.error(`not a cached page: ${slash(typed)} (${why})`); continue; }
-    if (!files.has(file)) files.set(file, lines[0].slice(8).trim());
+    if (!files.has(file)) files.set(file, { i: files.size + 1, src: lines[0].slice(8).trim() });
     for (const n of m[2].split(',').map(Number)) {
       const text = (lines[n - 1] || '').trim();
-      if (text && n > 1) ev.push(`- "${text}" [${[...files.keys()].indexOf(file) + 1}:${n}]`);
+      if (text && n > 1) ev.push(`- "${text}" [${files.get(file).i}:${n}]`);
       else console.error(`skipped ${slash(inside)}:${n}: empty, out of range or the Source line`);
     }
   }
-  console.log(['Evidence:', ...ev, 'Sources:', ...[...files].map(([f, src], i) => `[${i + 1}] ${src}\n    cache: ${slash(f)}`)].join('\n'));
+  console.log(['Evidence:', ...ev, 'Sources:', ...[...files].map(([f, { i, src }]) => `[${i}] ${src}\n    cache: ${slash(f)}`)].join('\n'));
   process.exit(ev.length ? 0 : 1);
 }
 
