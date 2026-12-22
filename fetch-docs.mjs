@@ -90,7 +90,7 @@ const isFresh = u => {
   if (!fresh.has(u.href)) {
     let ok = false;
     try {
-      if (Date.now() - statSync(fileFor(u)).mtimeMs < MAX_AGE) {
+      if (Date.now() - statSync(fileFor(u)).mtimeMs < MAX_AGE && located(fileFor(u)).inside !== null) { // never opens one a symlink leads out to
         const fd = openSync(fileFor(u), 'r'), b = Buffer.alloc(8);
         try { readSync(fd, b, 0, 8, 0); } finally { closeSync(fd); }
         // A fallback read may be one section or a sidebar of a slow page: refetch it rather than trust it for a day.

@@ -412,6 +412,20 @@ test('a fetch reads no cached page or links file through a symlink that leads ou
   assert.match(readFileSync(page, 'utf8'), /SECRET1/); // the new copy replaced the link, not the file it led to
 });
 
+test('a twin that is a symlink that leads out of the cache does not hide its missing marker', { skip: process.platform === 'win32' && 'a file symlink needs extra rights' }, () => {
+  const url = 'https://developer.salesforce.com/docs/a/b/c/page', away = join(tempDir('sf-docs-away-'), 'page.md');
+  writeFileSync(away, `Source: ${url}.html\nSECRET`);
+  const text = lines(40, i => `Rendered line ${i} with enough words to read as a page.`);
+  const r = withStub(STUB, { STUB: JSON.stringify({ pages: { [`${url}.html`]: { text } }, twin: { '/docs/a/b/c/page.md': { status: 404, body: '' } } }) }, out => {
+    const dir = join(out, 'developer.salesforce.com/docs/a/b/c');
+    mkdirSync(dir, { recursive: true });
+    symlinkSync(away, join(dir, 'page.md'));
+    writeFileSync(join(dir, 'page.md.missing'), '');
+  }, `${url}.html`);
+  assert.match(r.err, /^rendered$/m, r.out);
+  assert.doesNotMatch(r.err, /twin read/);
+});
+
 test('a page is not saved through a folder symlink that leads out of the cache', () => {
   const away = tempDir('sf-docs-away-'), real = lines(40, i => `Filler line ${i} with enough words to read as a page.`);
   const r = withStub(STUB, { STUB: JSON.stringify({ raw: { '/docs/a/page.md': real } }) }, out => {
