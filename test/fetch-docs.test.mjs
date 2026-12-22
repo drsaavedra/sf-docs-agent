@@ -1260,4 +1260,7 @@ test('--terms on an index shows a page once and names its API versions', () => {
   assert.doesNotMatch(r, /^\d+: .*v68\.0|lower-ranked/m);
   assert.match(r, /v67\.0\/archive\.md/); // no plain link: the versioned one is the page
   assert.match(r, /^\(15 links to these pages at one API version not shown: v68\.0, such as \S+\/v68\.0\/t15\.md\)$/m);
+  const v = run(out, '--terms', 'v68.0', 'https://developer.salesforce.com/docs/llms-v.txt').out;
+  assert.equal(v.match(/^\d+: .*v68\.0/gm)?.length, 15, v); // asked for by version: printed
+  assert.doesNotMatch(v, /not shown/);
 });

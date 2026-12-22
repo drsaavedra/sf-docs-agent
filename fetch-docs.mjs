@@ -259,12 +259,12 @@ const grep = (file, t) => {
   if (kind === 'index') return matches(null, text, ['<loc>']).map(show);
   // A sitemap lists each article twice (<loc> and its alternates): keep the <loc> line and show 40 articles.
   const map = kind === 'map', all = matches(null, text, t).filter(m => !map || m.line.includes('<loc>'));
-  // An llms.txt index is one long list of pages: its matching lines are the answer, not the list.
   if (map || links) { const top = rank(all, map ? 40 : MAX_LINKS); return [...top.map(show), ...more(all, top)]; }
   if (isLlms(rel)) {
+    // An llms.txt index is one long list of pages: its matching lines are the answer, not the list.
     // An index can list a page once more per API version (/v67.0/), which would fill the cap: show the plain link, the
-    // current page, and name the versions with one URL, so the caller can still ask for one.
-    const urls = new Set([...text.matchAll(LINK)].map(m => m[1])), hidden = new Map();
+    // current page, and name the versions with one URL. One whose plain link did not match prints, so a term can ask for it.
+    const urls = new Set(all.flatMap(m => [...m.line.matchAll(LINK)].map(l => l[1]))), hidden = new Map();
     const own = all.filter(m => {
       const url = [...m.line.matchAll(LINK)][0]?.[1] ?? '', v = VERSION.exec(url)?.[1];
       if (!v || !urls.has(url.replace(VERSION, '/'))) return true;
@@ -272,7 +272,7 @@ const grep = (file, t) => {
       return false;
     });
     const top = rank(own);
-    return [...top.map(show), ...more(own, top), ...(hidden.size ? [`(${all.length - own.length} links to these pages at one API version not shown: ${[...hidden.keys()].sort().join(', ')}, such as ${[...hidden.values()].at(-1)})`] : [])];
+    return [...top.map(show), ...more(own, top), ...(hidden.size ? [`(${all.length - own.length} links to these pages at one API version not shown: ${[...hidden.keys()].sort((a, b) => a.slice(1) - b.slice(1)).join(', ')}, such as ${[...hidden.values()].at(-1)})`] : [])];
   }
   // Lines a printed block shows are not repeated; the rest are ranked as before, and both print in page order.
   const score = scorer(all), blocks = all.length ? blockLines(lines, all, score) : [], rest = all.filter(m => !blocks.some(x => x.fits && m.n >= x.a && m.n <= x.b));

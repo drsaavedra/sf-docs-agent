@@ -67,6 +67,9 @@ that, the printed output is the limit, not time.
   marked `(short page, shown whole)`: read it all before saying it lacks something. To search a page you already have for other terms, fetch it again with them; it comes from the cache.
   When matches land in a list or table, one a page prints whole, marked `(list or table, lines a-b, shown whole)`;
   a longer one prints `(list or table, lines a-b, ...: too long to show; Read a-b)`.
+  In an index, `(N links to these pages at one API version not shown: v67.0, ...)` means older or fixed versions of the
+  matched pages exist: the plain link is the current page, and for one
+  version, put its folder before the file name, as the sample URL on that line shows.
   `--search 'a,b'` [`--site <host>`] prints the same ranked lines across every cached page except indexes and
   sitemaps, at most 3 a file, with the file.
 - Never pass `--out`. The cache dir every run shares is
