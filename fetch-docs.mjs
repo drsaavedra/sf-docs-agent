@@ -426,7 +426,8 @@ const read = u => fetch(u, { headers: UA, signal: AbortSignal.timeout(Math.max(1
 // from the release's own topic list. ponytail: up to 2 MB, fetched once a run and not cached.
 const topics = {};
 const topicOf = async (g, slug) => {
-  const r = await (topics[g] ??= read(`https://developer.salesforce.com/docs/get_document/atlas.en-us.${release}.0.${g}.meta`));
+  const list = () => read(`https://developer.salesforce.com/docs/get_document/atlas.en-us.${release}.0.${g}.meta`);
+  const r = await (topics[g] ??= list().then(x => x.status ? x : list())); // one retry on a network error, as raw reads have
   if (r.status !== 200) return { why: `could not check release ${release}.0, ${r.status || r.body}` };
   const key = n => n.toLowerCase().replaceAll('-', '_');
   return { name: [...r.body.matchAll(/([\w-]+)\.htm/g)].map(m => m[1]).find(n => key(n) === key(slug)) };
@@ -440,13 +441,17 @@ const pick = async u => {
   const t = old ? new URL(`/docs/platform/${g}/references/${g}/${old[2].toLowerCase().replaceAll('_', '-')}.md`, u) : u.pathname.endsWith('.md') ? u : twinOf(u);
   if (!t) return keep(guide(u.pathname) ? 'an old URL: give the page\'s new one, from its index' : 'no versions of this kind of page');
   const v = new URL(t.href.replace(/\/([^/]+)$/, `/v${api}.0/$1`));
+  // An old Apex URL already holds its exact atlas name, so it needs no topic list.
+  const atlas = old && new URL(u.href.replace('/atlas.en-us.', `/atlas.en-us.${release}.0.`));
   if (isFresh(v)) return use(v);
   if (!noTwin(v)) {
     const r = await read(v); // not HEAD: it answers 404 for pages GET serves
-    if (r.status === 200 && !missingTwin(200, r.body)) { probed.set(v.href, r); return use(v); }
-    if (!missingTwin(r.status, r.body)) return keep(`could not check, ${r.status || r.body}`); // a 403 is not "no such page"
+    const moved = r.to && !sameDoc(new URL(r.to), v); // redirected: not this version's copy
+    if (r.status === 200 && !moved && !missingTwin(200, r.body)) { probed.set(v.href, r); return use(v); }
+    if (!moved && !missingTwin(r.status, r.body)) return atlas ? use(atlas) : keep(`could not check, ${r.status || r.body}`); // a 403 is not "no such page"
     markMissing(v);
   }
+  if (atlas) return use(atlas);
   const apex = /^\/docs\/platform\/apex-(dev|ref)\/references\/apex-\1\/([^/]+)\.md$/.exec(t.pathname);
   if (!apex) return keep('no copy found at that version');
   const book = apex[1] === 'dev' ? 'apexcode' : 'apexref', { name, why } = await topicOf(book, apex[2]);
@@ -758,6 +763,7 @@ try {
     // (late navigation, body error, 15 s hang) keeps the rendered text and sets the note that says why.
     let failed = '', tried = '';
     // A release's URL that lands on the newest page is saved as that page, never as the release a later --search would trust.
+    // A refused page keeps its own key: emit deletes the copy under the key it is given.
     const newest = to => versioned(u.pathname) && !versioned(to.pathname);
     const readTwin = async (to, links) => {
       const moved = !sameDoc(to, u) && twinOf(to);
@@ -772,7 +778,7 @@ try {
       if (gone) markMissing(moved);
       if (!tw.why && !gone && tw.status === 200) {
         const r = { p: u.href, status: 200, body: tw.body, md: true, links, key: u.href, src: official(moved), note: ` [twin ${moved.pathname}] [redirected ${official(moved)}]`,
-          elsewhere: landsElsewhere(u, to), ...(newest(to) && { key: moved.href }) }; // only once read: a redirect at load can be a stop on the way
+          elsewhere: landsElsewhere(u, to), ...(newest(to) && !landsElsewhere(u, to) && { key: moved.href }) }; // only once read: a redirect at load can be a stop on the way
         if (!deferSpec(r, moved.pathname)) emit(r);
         return true;
       }
@@ -808,7 +814,7 @@ try {
     // A mistyped atlas topic lands on another topic of its guide at 200, and a rename looks the same: never cached under the asked name.
     const within = hop && /\.html?$/.test(u.pathname) && guide(u.pathname) && guide(u.pathname) === guide(to.pathname);
     // A shell (no container, extract failed, or API docs still not loaded at 20 s) is reported but never cached.
-    emit({ p: u.origin + u.pathname + u.search, status: nav?.status() ?? 0, body: text, links, key: hop && newest(to) && SITES.includes(to.host) ? to.href : u.href,
+    emit({ p: u.origin + u.pathname + u.search, status: nav?.status() ?? 0, body: text, links, key: hop && newest(to) && SITES.includes(to.host) && !within && !landsElsewhere(u, to) ? to.href : u.href,
       src: hop && to.href, note: ` [${sel}]${hold ? ' [api docs did not load]' : ''}${hop}${failed}`, offsite: !SITES.includes(to.host), shell: sel === 'body' || hold, within,
       elsewhere: !!hop && landsElsewhere(u, to), fallback: sel === 'fallback' });
     await page.close();

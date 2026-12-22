@@ -22,7 +22,7 @@ const run = (out, ...args) => {
 };
 // A fresh fetch offline: the script's copy beside a stub playwright-core. pages: URL -> { text, links, status, sel, to, first, navErr }
 // (first: URL before the render; text: a string, or one per poll, the last repeating); raw and twin: path -> body or { status, body, to (final URL), down (code, every call), timeouts, fails, lateFails
-// (calls that throw), wait (ms) }; seed: cache file -> age in minutes. env.NO_LAUNCH makes Chromium fail to start.
+// (calls that throw), wait (ms), once (a second call throws) }; seed: cache file -> age in minutes. env.NO_LAUNCH makes Chromium fail to start.
 const STUB = `const { pages = {}, raw = {}, twin = {} } = JSON.parse(process.env.STUB), now = Date.now;
 let skew = 0; // waits advance the clock, so a 20 s render cap costs nothing
 Date.now = () => now() + skew;
@@ -32,6 +32,7 @@ globalThis.fetch = async (u, init) => { const { pathname, search } = new URL(u),
   // As the hosts did from a GitHub runner: Node's default user agent gets 403.
   if (!init?.headers?.['user-agent']?.startsWith('sf-docs-agent (')) return { status: 403, url: u, text: async () => 'Access Denied' };
   const o = typeof v === 'object' ? v : { status: 200, body: v };
+  if (o.once && o.used) throw new TypeError('read twice'); o.used = true;
   if (o.wait) await new Promise(r => setTimeout(r, o.wait));
   if (o.down) throw Object.assign(new TypeError('fetch failed'), { cause: { code: o.down } });
   if (o.timeouts-- > 0) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
@@ -1290,7 +1291,7 @@ test('--api reads an Apex page with no version folder from its release on atlas'
 });
 
 test('--api tries the version folder first for an old Apex URL', () => {
-  const r = fetched({ raw: { [`${LIMITS}/v68.0/apex-gov-limits.md`]: 'old' } }, '--api', '68.0', 'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_gov_limits.htm');
+  const r = fetched({ raw: { [`${LIMITS}/v68.0/apex-gov-limits.md`]: { status: 200, body: 'old', once: true } } }, '--api', '68.0', 'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_gov_limits.htm');
   assert.match(r.out, /^api 68\.0: \S+ read at that version$/m);
   assert.doesNotMatch(r.err, /launched/);
 });
@@ -1309,6 +1310,8 @@ test('--api takes an Apex Reference page\'s atlas name, case included, from the 
 test('--api names the URL as given when the budget runs out, and claims nothing of a page that failed', () => {
   const u = `${DOCS}/api-rest/guide/q.md`;
   assert.match(fetched({}, '--budget', '0', '--api', '67.0', u).out, new RegExp(`^not fetched \\(time limit\\) ${u}$`, 'm'));
+  const old = 'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_gov_limits.htm';
+  assert.ok(fetched({ raw: { [`${LIMITS}/v67.0/apex-gov-limits.md`]: NONE }, env: { NO_LAUNCH: '1' } }, '--api', '67.0', old).out.includes(`not fetched (no browser) ${old}\n`));
   const r = fetched({ raw: { [`${REST}/v67.0/q.md`]: NONE, [`${REST}/q.md`]: { status: 403, body: 'no' } } }, '--api', '67.0', u).out;
   assert.match(r, /^403 /m);
   assert.doesNotMatch(r, /NEWEST/);
@@ -1347,4 +1350,27 @@ test('--org-version prints the org\'s version, else the project\'s, and nothing 
   writeFileSync(join(project, 'sfdx-project.json'), '{');
   assert.equal(ask(inner)[0], 1);
   assert.equal(ask(inner, 'x;ls')[0], 2);
+});
+
+test('--api reads an old Apex URL at its release with no topic list, even when the version check fails', () => {
+  const old = 'https://developer.salesforce.com/docs/atlas.en-us.apexref.meta/apexref/apex_enum_Schema_DisplayType.htm', at = old.replace('en-us.', 'en-us.262.0.');
+  for (const v of [NONE, { status: 403, body: 'no' }]) {
+    const r = fetched({ raw: { '/docs/platform/apex-ref/references/apex-ref/v67.0/apex-enum-schema-displaytype.md': v }, pages: { [at]: { text: 'Enum' } } }, '--api', '67.0', old);
+    assert.match(r.out, /read at that version \(atlas release 262\.0/, r.out);
+  }
+});
+
+test('--api does not take a redirected version folder for a copy', () => {
+  const u = `${DOCS}/api-rest/guide/q.md`;
+  const r = fetched({ raw: { [`${REST}/v67.0/q.md`]: { status: 200, body: 'new', to: u }, [`${REST}/q.md`]: 'new' } }, '--api', '67.0', u);
+  assert.match(r.out, /NEWEST docs read for \S+ \(no copy found at that version\)/);
+  assert.equal(existsSync(join(r.cache, `developer.salesforce.com${REST}/v67.0/q.md`)), false);
+});
+
+test('a release page refused as moved leaves the newest page\'s cached copy alone', () => {
+  const D = 'https://developer.salesforce.com/docs', at = `${D}/atlas.en-us.262.0.apexref.meta/apexref/apex_x.htm`, land = `${D}/atlas.en-us.apexref.meta/apexref/apex_ref_guide.htm`;
+  const file = `${land.slice(8)}.txt`;
+  const r = fetched({ pages: { [at]: { text: 'Guide', to: land } }, seed: { [file]: 5 } }, at);
+  assert.match(r.out, /not saved: moved within its guide/);
+  assert.equal(existsSync(join(r.cache, file)), true);
 });
