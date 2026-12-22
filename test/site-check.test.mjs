@@ -321,5 +321,7 @@ test('an index that lists its pages again under an API version keeps its size', 
   const was = read(list('')), doubled = read(list('') + list('v68.0/'));
   assert.equal(doubled.chars, was.chars);
   assert.equal(drifted(was, doubled), false);
-  assert.equal(drifted(was, read(list('v68.0/'))), true); // the plain links gone is still drift
+  // Pages listed only at one version count: losing them is drift.
+  const only = read(`- [A](https://developer.salesforce.com/docs/p/g/references/r/a.md)\n${list('v67.0/')}`);
+  assert.equal(drifted(only, read('- [A](https://developer.salesforce.com/docs/p/g/references/r/a.md)\n')), true);
 });
