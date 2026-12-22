@@ -114,6 +114,7 @@ export const targets = r => [...URLS, ...products(r)]; // what a check of that l
 // A guide moved in or out changes the set, and so does a page at a new depth; an edited page does not.
 const guidesOf = text => [...new Set([...text.matchAll(/\]\((?:https?:\/\/developer\.salesforce\.com)?(\/docs\/[^\s)#?]+)/g)]
   .map(([, p]) => { const s = p.split('/'); return s.slice(0, Math.min(p.startsWith('/docs/atlas.') ? 3 : 5, s.length - 1)).join('/'); }))].sort();
+const VERSIONED = /\]\([^)\s]*\/v\d+\.\d+\/[^)\s]*\)/;
 const norm = s => { const x = new URL(s); x.protocol = 'https:'; x.searchParams.sort(); return x.href; };
 const CHILD_NORM = norm(HELP_CHILD), isChild = s => URL.canParse(s) && norm(s) === CHILD_NORM;
 export const parse = (urls, stdout, out) => {
@@ -134,7 +135,10 @@ export const parse = (urls, stdout, out) => {
       catch (e) { if (e.code !== 'ENOENT') throw e; got[url].indexes = null; }
     }
     if (out && file && url !== LLMS && /\/llms-[\w.-]+\.txt$/.test(new URL(url).pathname)) {
-      try { got[url].guides = guidesOf(readFileSync(join(out, file), 'utf8')); }
+      try { const text = readFileSync(join(out, file), 'utf8');
+        got[url].guides = guidesOf(text);
+        // Links to one API version (/v68.0/) come and go by the thousand with a release, so they are not sized.
+        got[url].chars -= text.split('\n').reduce((n, l) => n + (VERSIONED.test(l) ? l.length + 1 : 0), 0); }
       catch (e) { if (e.code !== 'ENOENT') throw e; got[url].guides = null; }
     }
     // The index must still list the child fetched above, or a renamed child route passes while the old URL answers.
