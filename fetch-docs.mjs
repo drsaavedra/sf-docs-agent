@@ -10,7 +10,7 @@
 import { chromium } from 'playwright-core';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -75,6 +75,33 @@ const RAW_TIMEOUT_MS = 30000;
 // Node's default user agent ("node") gets 403 from these hosts on cloud IPs (measured on a GitHub runner, 2026-12-04).
 // Name the agent instead: an honest user agent, not a browser's.
 const UA = { 'user-agent': 'sf-docs-agent (+https://github.com/drsaavedra/sf-docs-agent)' };
+// A cache file by real path, so no symlink leads out: its real path, and its path inside the cache or null when outside.
+let root; // the cache's real path, resolved once
+const located = f => {
+  root ??= realpathSync(out);
+  const real = realpathSync(f), inside = relative(root, real);
+  return { real, inside: inside.startsWith('..') || isAbsolute(inside) ? null : inside };
+};
+
+// A reader never sees half a file: write a temp copy, then rename it into place. The pid in its name keeps two runs
+// saving one page from renaming each other's copy. A folder symlink that leads out of the cache is not written through.
+const put = (f, data) => {
+  const t = `${f}.${process.pid}.tmp`;
+  mkdirSync(out, { recursive: true });
+  let dir = dirname(f); // the nearest folder that exists, so none is made outside
+  while (!existsSync(dir)) dir = dirname(dir);
+  if (located(dir).inside === null) throw new Error('outside the cache');
+  mkdirSync(dirname(f), { recursive: true });
+  writeFileSync(t, data); renameSync(t, f);
+};
+
+// Every delete of a cached file: false, and nothing removed, when its folder is missing or a symlink leads it out of the cache.
+const drop = f => {
+  if (!existsSync(dirname(f)) || located(dirname(f)).inside === null) return false;
+  rmSync(f, { force: true });
+  return true;
+};
+
 // A file from before the Source: line existed is stale, so --quote can always name the official page. Only the first
 // 8 bytes are read, once per URL per run: indexes run to megabytes.
 const fresh = new Map();
@@ -82,7 +109,7 @@ const isFresh = u => {
   if (!fresh.has(u.href)) {
     let ok = false;
     try {
-      if (Date.now() - statSync(fileFor(u)).mtimeMs < MAX_AGE) {
+      if (Date.now() - statSync(fileFor(u)).mtimeMs < MAX_AGE && located(fileFor(u)).inside !== null) { // never opens one a symlink leads out to
         const fd = openSync(fileFor(u), 'r'), b = Buffer.alloc(8);
         try { readSync(fd, b, 0, 8, 0); } finally { closeSync(fd); }
         // A fallback read may be one section or a sidebar of a slow page: refetch it rather than trust it for a day.
@@ -99,7 +126,7 @@ const noTwin = t => { try { return Date.now() - statSync(`${fileFor(t)}.missing`
 // Failing to write a marker only costs a retry later, so it is reported and the run goes on.
 const markMissing = t => {
   const f = `${fileFor(t)}.missing`;
-  try { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, ''); }
+  try { put(f, ''); }
   catch (e) { console.error(`could not record missing twin ${slash(f)}: ${e.message}`); }
 };
 // The page a person would open: developer serves .md twins at .html, architect at the bare path.
@@ -311,28 +338,27 @@ const grep = (file, t) => {
 
 // --quote: the agent picks line numbers, the script copies the lines, so quotes are verbatim by construction.
 if (args[0] === '--quote') {
-  const files = [], ev = [];
+  const files = new Map(), ev = []; // real path -> its [n] and the page's URL
   for (const spec of args.slice(1)) {
     const m = spec.match(/^(.+):(\d+(?:,\d+)*)$/); // greedy: a Windows C:\... colon stays in the path
     if (!m) { console.error(`not <cache file>:<line>[,<line>...]: ${spec}`); continue; }
-    const file = isAbsolute(m[1]) ? m[1] : join(out, m[1]);
+    const typed = isAbsolute(m[1]) ? m[1] : join(out, m[1]);
+    let file, inside, lines = [], why = 'no Source: line';
     // Only cached official pages: inside the cache dir and starting with their Source: line.
-    const inside = relative(out, file);
-    let lines;
-    try { lines = inside.startsWith('..') || isAbsolute(inside) ? [] : readFileSync(file, 'utf8').split('\n'); }
-    catch { lines = []; }
-    if (!lines[0]?.startsWith('Source: ')) { console.error(`not a cached page: ${slash(file)}`); continue; }
-    if (!files.includes(file)) files.push(file);
+    try {
+      ({ real: file, inside } = located(typed));
+      if (inside !== null) lines = readFileSync(file, 'utf8').split('\n');
+      else why = 'outside the cache';
+    } catch (e) { why = e.message; }
+    if (!lines[0]?.startsWith('Source: ')) { console.error(`not a cached page: ${slash(typed)} (${why})`); continue; }
+    if (!files.has(file)) files.set(file, { i: files.size + 1, src: lines[0].slice(8).trim() });
     for (const n of m[2].split(',').map(Number)) {
       const text = (lines[n - 1] || '').trim();
-      if (text && n > 1) ev.push(`- "${text}" [${files.indexOf(file) + 1}:${n}]`);
-      else console.error(`skipped ${slash(relative(out, file))}:${n}: empty, out of range or the Source line`);
+      if (text && n > 1) ev.push(`- "${text}" [${files.get(file).i}:${n}]`);
+      else console.error(`skipped ${slash(inside)}:${n}: empty, out of range or the Source line`);
     }
   }
-  console.log(['Evidence:', ...ev, 'Sources:', ...files.map((f, i) => {
-    const src = (readFileSync(f, 'utf8').match(SOURCE) || ['Source: (unknown) '])[0].slice(8).trim();
-    return `[${i + 1}] ${src}\n    cache: ${slash(f)}`;
-  })].join('\n'));
+  console.log(['Evidence:', ...ev, 'Sources:', ...[...files].map(([f, { i, src }]) => `[${i}] ${src}\n    cache: ${slash(f)}`)].join('\n'));
   process.exit(ev.length ? 0 : 1);
 }
 
@@ -360,8 +386,11 @@ if (args[0] === '--search') {
     if (/\.(links\.txt|missing|tmp|fallback)$/.test(rel) || !statSync(f, { throwIfNoEntry: false })?.isFile()) continue;
     if (isLlms(rel) || indexKind(rel)) continue; // indexes: --terms on the index searches what it lists
     // At most PER_FILE lines a file, so ties across files cannot all come from the one that sorts first.
-    try { const ms = matches(rel, readFileSync(f, 'utf8'), t); total += ms.length; all.push(...rank(ms, PER_FILE)); }
-    catch (e) { if (e.code !== 'ENOENT') throw e; }
+    try {
+      const { real, inside } = located(f);
+      if (inside === null) { console.error(`skipped ${rel}: outside the cache`); continue; }
+      const ms = matches(rel, readFileSync(real, 'utf8'), t); total += ms.length; all.push(...rank(ms, PER_FILE));
+    } catch (e) { if (e.code !== 'ENOENT') throw e; }
   }
   const top = rank(all), rest = total - top.length;
   console.log([...top.map(m => `${m.name}:${show(m)}`), ...(rest ? [`(${rest} more lower-ranked lines: add a term or --site to narrow)`] : [])].join('\n') || `no match in ${site || 'the cache'}`);
@@ -555,16 +584,20 @@ let pruned = 0;
 for (const f of cacheFiles(SITES, 'cache cleanup')) {
   try {
     const st = statSync(f);
-    if (st.isFile() && Date.now() - st.mtimeMs >= PRUNE_AGE) { rmSync(f); pruned++; }
+    if (st.isFile() && Date.now() - st.mtimeMs >= PRUNE_AGE && drop(f)) pruned++;
   } catch (e) { if (e.code !== 'ENOENT') console.error(`cache cleanup: ${e.message}`); } // ENOENT: another run removed it
 }
 if (pruned) console.error(`removed ${pruned} expired cache files`);
 
 // A stored Source unlike the URL asked for means the page redirected: say so again, as the first run did. A file that
-// vanished or lost its Source line since the freshness check returns null and is fetched again.
+// vanished or lost its Source line since the freshness check, or that a symlink leads out to, returns null and is fetched again.
 const fromCache = u => {
   let t;
-  try { t = readFileSync(fileFor(u), 'utf8'); } catch { return null; }
+  try {
+    const { real, inside } = located(fileFor(u));
+    if (inside === null) return null;
+    t = readFileSync(real, 'utf8');
+  } catch { return null; }
   const m = t.match(SOURCE);
   if (!m) return null;
   const src = m[0].slice(8).trim(), to = URL.canParse(src) && new URL(src), hop = to && !sameDoc(to, new URL(official(u)));
@@ -572,9 +605,6 @@ const fromCache = u => {
   return { p: u.origin + u.pathname + u.search, status: 200, body: t.slice(m[0].length), key: u.href, cached: true,
     note: ` (cached)${hop ? ` [redirected ${src}]` : ''}`, elsewhere: hop && landsElsewhere(u, to) };
 };
-// A reader never sees half a file: write a temp copy, then rename it into place. The pid in its name keeps two runs
-// saving one page from renaming each other's copy.
-const put = (f, data) => { const t = `${f}.${process.pid}.tmp`; mkdirSync(dirname(f), { recursive: true }); writeFileSync(t, data); renameSync(t, f); };
 for (const r of refused) console.log(`refused ${r}`);
 const results = [], seen = new Map(), saved = new Set(); // saved: files --terms prints matches from
 let ok = 0;
@@ -610,7 +640,7 @@ const emit = r => {
     tail = ` not saved: ${within ? 'moved within its guide' : 'landed on another page'}, fetch the [redirected] URL if that is the page you want`;
     // A copy cached under this name before the refusal would still answer --search: remove it, its links and marker.
     for (const f of [file, `${file}.links.txt`, `${file}.fallback`]) {
-      try { rmSync(f, { force: true }); } catch (e) { console.error(`refused copy not removed: ${slash(f)}: ${e.code || e.message}`); }
+      try { drop(f); } catch (e) { console.error(`refused copy not removed: ${slash(f)}: ${e.code || e.message}`); }
     }
   }
   else if (status === 200) {
@@ -626,9 +656,9 @@ const emit = r => {
       }
       catch (e) { werr = ` not saved: ${e.code || e.message}`; ok--; }
       // The page is saved either way; a marker left behind only means it is fetched again next time.
-      try { if (!r.fallback && !werr) rmSync(`${file}.fallback`, { force: true }); }
+      try { if (!r.fallback && !werr) drop(`${file}.fallback`); }
       catch (e) { console.error(`fallback marker not removed for ${p}: ${e.code || e.message}`); }
-      try { if (links && !werr) put(`${file}.links.txt`, `${links}\n`); else if (!werr) rmSync(`${file}.links.txt`, { force: true }); }
+      try { if (links && !werr) put(`${file}.links.txt`, `${links}\n`); else if (!werr) drop(`${file}.links.txt`); }
       catch (e) { console.error(`links not saved for ${p}: ${e.code || e.message}`); }
     }
     const rel = slash(relative(out, file));
@@ -842,8 +872,12 @@ try {
     // that lists itself cannot spawn without end.
     if (indexKind(slash(relative(out, f))) === 'index' && !expanded) { expand(f); continue; }
     console.log(`\n== ${slash(relative(out, f))}\n${grep(f, terms).join('\n') || 'no match'}`);
-    const links = statSync(`${f}.links.txt`, { throwIfNoEntry: false }) ? grep(`${f}.links.txt`, terms) : [];
-    if (links.length) console.log(`== ${slash(relative(out, f))}.links.txt\n${links.join('\n')}`);
+    const side = `${f}.links.txt`, name = slash(relative(out, side));
+    try {
+      if (located(side).inside === null) { console.error(`skipped ${name}: outside the cache`); continue; }
+      const links = grep(side, terms);
+      if (links.length) console.log(`== ${name}\n${links.join('\n')}`);
+    } catch (e) { if (e.code !== 'ENOENT') throw e; } // no links file, or another run removed it
   }
 } finally {
   await browser.close();

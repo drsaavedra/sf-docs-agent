@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { NO_BROWSER, SCRIPT, tempDir, withStub } from './harness.mjs';
 
@@ -342,6 +342,122 @@ test('a same line names the URL the time-limit line printed, not an internal .md
   const r = run(cache({}), '--budget', '0', 'https://developer.salesforce.com/docs/a/b/c/page.html', 'https://developer.salesforce.com/docs/a/b/c/page').out;
   assert.match(r, /^not fetched \(time limit\) https:\/\/developer\.salesforce\.com\/docs\/a\/b\/c\/page\.html$/m);
   assert.match(r, /^same https:\/\/developer\.salesforce\.com\/docs\/a\/b\/c\/page as https:\/\/developer\.salesforce\.com\/docs\/a\/b\/c\/page\.html$/m);
+});
+
+test('--quote refuses a symlink that leads out of the cache, and reads a cache reached through one', () => {
+  const page = 'developer.salesforce.com/docs/a/b/c/page.md', out = cache({ [page]: '# Page\n\nThe limit is 100.' });
+  const away = tempDir('sf-docs-away-'), secret = join(away, 'secret.md'), linked = join(away, 'cache');
+  writeFileSync(secret, 'Source: https://developer.salesforce.com/x\nSECRET');
+  symlinkSync(away, join(out, 'dir'), 'junction');
+  symlinkSync(out, linked, 'junction');
+  assert.match(run(out, '--quote', 'gone.md:2').err, /^not a cached page: .*gone\.md \(ENOENT: .*gone\.md'\)$/m);
+  assert.match(run(join(away, 'none'), '--quote', `${secret}:2`).err, /\(ENOENT: .*none'\)$/m); // names the missing cache, not the page
+  writeFileSync(join(out, 'bare.md'), 'no source');
+  assert.match(run(out, '--quote', 'bare.md:1').err, /^not a cached page: .*bare\.md \(no Source: line\)$/m);
+  const links = ['dir/secret.md'];
+  if (process.platform !== 'win32') { symlinkSync(secret, join(out, 'secret.md')); links.push('secret.md'); } // Windows wants extra rights
+  for (const f of links) {
+    const led = run(out, '--quote', `${f}:2`);
+    assert.match(led.err, /^not a cached page: .*secret\.md \(outside the cache\)$/m);
+    assert.doesNotMatch(led.out, /SECRET/);
+    assert.equal(led.code, 1);
+  }
+  // The cache named by its link and the page by its real path, then the other way round.
+  for (const [dir, file] of [[linked, join(out, page)], [out, join(linked, page)]]) {
+    const r = run(dir, '--quote', `${file}:4`);
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /- "The limit is 100\." \[1:4\]/);
+  }
+  // One page under both names is one source, and a skipped line is named inside the cache.
+  const both = run(out, '--quote', `${join(out, page)}:4`, `${join(linked, page)}:2,99`);
+  assert.match(both.out, /- "# Page" \[1:2\]/);
+  assert.doesNotMatch(both.out, /^\[2\]/m);
+  assert.match(both.err, /^skipped developer\.salesforce\.com\/docs\/a\/b\/c\/page\.md:99: /m);
+});
+
+test('--search skips a symlink that leads out of the cache', { skip: process.platform === 'win32' && 'a file symlink needs extra rights' }, () => {
+  const page = 'developer.salesforce.com/docs/a/b/c/page.md', out = cache({ [page]: '# Page\n\nThe limit is 100.' });
+  const secret = join(tempDir('sf-docs-away-'), 'secret.md'), linked = join(tempDir('sf-docs-link-'), 'cache');
+  writeFileSync(secret, 'The limit is SECRET.');
+  symlinkSync(secret, join(out, 'developer.salesforce.com/docs/link.md'));
+  symlinkSync(out, linked);
+  for (const dir of [out, linked]) { // a cache reached through a link is still searched
+    const r = run(dir, '--search', 'limit');
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /page\.md:4: The limit is 100\./);
+    assert.match(r.err, /^skipped developer\.salesforce\.com\/docs\/link\.md: outside the cache$/m);
+    assert.doesNotMatch(r.out, /SECRET/);
+  }
+});
+
+test('a fetch reads no cached page or links file through a symlink that leads out of the cache', { skip: process.platform === 'win32' && 'a file symlink needs extra rights' }, () => {
+  const at = p => `https://developer.salesforce.com/docs/a/b/c/${p}.md`, away = tempDir('sf-docs-away-');
+  const page = join(away, 'page.md'), links = join(away, 'links.txt');
+  writeFileSync(page, `Source: ${at('linked')}\nThe limit is SECRET1.`);
+  writeFileSync(links, 'The limit is SECRET2.');
+  const real = `# Page\n\nThe limit is 100.\n\n${lines(40, i => `Filler line ${i} with enough words to read as a page.`)}`;
+  const r = withStub(STUB, { STUB: JSON.stringify({ raw: { '/docs/a/b/c/linked.md': real } }) }, out => {
+    const dir = join(out, 'developer.salesforce.com/docs/a/b/c');
+    mkdirSync(dir, { recursive: true });
+    symlinkSync(page, join(dir, 'linked.md'));
+    writeFileSync(join(dir, 'kept.md'), `Source: ${at('kept')}\nThe limit is 200.`);
+    symlinkSync(links, join(dir, 'kept.md.links.txt'));
+  }, '--terms', 'limit', at('linked'), at('kept'));
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /The limit is 100\./); // fetched again
+  assert.match(r.out, /The limit is 200\./); // a real cached page is still served
+  assert.doesNotMatch(r.out, /SECRET1/);
+  assert.doesNotMatch(r.out, /SECRET2/);
+  assert.match(r.err, /^skipped developer\.salesforce\.com\/docs\/a\/b\/c\/kept\.md\.links\.txt: outside the cache$/m);
+  assert.match(readFileSync(page, 'utf8'), /SECRET1/); // the new copy replaced the link, not the file it led to
+});
+
+test('a twin that is a symlink that leads out of the cache does not hide its missing marker', { skip: process.platform === 'win32' && 'a file symlink needs extra rights' }, () => {
+  const url = 'https://developer.salesforce.com/docs/a/b/c/page', away = join(tempDir('sf-docs-away-'), 'page.md');
+  writeFileSync(away, `Source: ${url}.html\nSECRET`);
+  const text = lines(40, i => `Rendered line ${i} with enough words to read as a page.`);
+  const r = withStub(STUB, { STUB: JSON.stringify({ pages: { [`${url}.html`]: { text } }, twin: { '/docs/a/b/c/page.md': { status: 404, body: '' } } }) }, out => {
+    const dir = join(out, 'developer.salesforce.com/docs/a/b/c');
+    mkdirSync(dir, { recursive: true });
+    symlinkSync(away, join(dir, 'page.md'));
+    writeFileSync(join(dir, 'page.md.missing'), '');
+  }, `${url}.html`);
+  assert.match(r.err, /^rendered$/m, r.out);
+  assert.doesNotMatch(r.err, /twin read/);
+});
+
+test('a page is not saved through a folder symlink that leads out of the cache', () => {
+  const away = tempDir('sf-docs-away-'), real = lines(40, i => `Filler line ${i} with enough words to read as a page.`);
+  const r = withStub(STUB, { STUB: JSON.stringify({ raw: { '/docs/a/page.md': real } }) }, out => {
+    mkdirSync(join(out, 'developer.salesforce.com'), { recursive: true });
+    symlinkSync(away, join(out, 'developer.salesforce.com/docs'), 'junction');
+  }, 'https://developer.salesforce.com/docs/a/page.md');
+  assert.match(r.out, /^200 \d+ \/docs\/a\/page\.md not saved: outside the cache$/m);
+  assert.equal(existsSync(join(away, 'a')), false); // no folder either
+});
+
+test('no file is deleted through a folder symlink that leads out of the cache', () => {
+  const away = tempDir('sf-docs-away-'), u = `${ATLAS}/nope.htm`, old = join(away, 'old.txt'), copy = join(away, 'nope.htm.txt');
+  for (const f of [old, copy]) writeFileSync(f, 'mine');
+  utimesSync(old, new Date(), new Date(Date.now() - 10 * 24 * 3600_000));
+  const r = withStub(STUB, { STUB: JSON.stringify({ pages: { [u]: { text: 'Landing page text of the guide.', to: `${ATLAS}/meta_intro.htm` } } }) }, out => {
+    const guide = join(out, new URL(ATLAS).host, new URL(ATLAS).pathname);
+    mkdirSync(dirname(guide), { recursive: true });
+    symlinkSync(away, guide, 'junction');
+  }, u);
+  assert.match(r.out, /not saved: moved within its guide/, r.out + r.err); // the refusal that removes a cached copy
+  assert.equal(existsSync(old), true, 'the expired-page cleanup');
+  assert.equal(existsSync(copy), true, 'the refused copy');
+});
+
+test('no missing marker is written through a folder symlink that leads out of the cache', () => {
+  const away = tempDir('sf-docs-away-'), url = 'https://developer.salesforce.com/docs/a/b/c/page.html';
+  const r = withStub(STUB, { STUB: JSON.stringify({ pages: { [url]: { text: 'The rendered page text.' } }, twin: { '/docs/a/b/c/page.md': { status: 404, body: '' } } }) }, out => {
+    mkdirSync(join(out, 'developer.salesforce.com'), { recursive: true });
+    symlinkSync(away, join(out, 'developer.salesforce.com/docs'), 'junction');
+  }, url);
+  assert.match(r.err, /^could not record missing twin .*page\.md\.missing: outside the cache$/m);
+  assert.equal(existsSync(join(away, 'a')), false);
 });
 
 test('--quote with no :line, or a line part it cannot read, names the form, not a chopped file name', () => {
