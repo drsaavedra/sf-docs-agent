@@ -350,6 +350,7 @@ test('--quote refuses a symlink that leads out of the cache, and reads a cache r
   writeFileSync(secret, 'Source: https://developer.salesforce.com/x\nSECRET');
   symlinkSync(away, join(out, 'dir'), 'junction');
   symlinkSync(out, linked, 'junction');
+  assert.match(run(out, '--quote', 'gone.md:2').err, /^not a cached page: .*gone\.md \(ENOENT\)$/m);
   const led = run(out, '--quote', 'dir/secret.md:2');
   assert.match(led.err, /^not a cached page: /m);
   assert.doesNotMatch(led.out, /SECRET/);

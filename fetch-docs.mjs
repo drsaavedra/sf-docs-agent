@@ -315,14 +315,14 @@ if (args[0] === '--quote') {
   for (const spec of args.slice(1)) {
     const m = spec.match(/^(.+):(\d+(?:,\d+)*)$/); // greedy: a Windows C:\... colon stays in the path
     if (!m) { console.error(`not <cache file>:<line>[,<line>...]: ${spec}`); continue; }
-    let file = isAbsolute(m[1]) ? m[1] : join(out, m[1]), inside, lines = [];
+    let file = isAbsolute(m[1]) ? m[1] : join(out, m[1]), inside, lines = [], why = '';
     // Only cached official pages: inside the cache dir by real path, so no symlink leads out, and starting with their Source: line.
     try {
       const real = realpathSync(file);
       inside = relative(realpathSync(out), real);
       if (!inside.startsWith('..') && !isAbsolute(inside)) lines = readFileSync(file = real, 'utf8').split('\n');
-    } catch { /* refused below */ }
-    if (!lines[0]?.startsWith('Source: ')) { console.error(`not a cached page: ${slash(file)}`); continue; }
+    } catch (e) { why = ` (${e.code ?? e.message})`; }
+    if (!lines[0]?.startsWith('Source: ')) { console.error(`not a cached page: ${slash(file)}${why}`); continue; }
     if (!files.has(file)) files.set(file, lines[0].slice(8).trim());
     for (const n of m[2].split(',').map(Number)) {
       const text = (lines[n - 1] || '').trim();
