@@ -83,14 +83,14 @@ const located = f => {
   return { real, inside: inside.startsWith('..') || isAbsolute(inside) ? null : inside };
 };
 
-// Stale too: a file with no Source: line, so --quote can always name the official page, and one a symlink leads out to.
-// Only the first 8 bytes are read, once per URL per run: indexes run to megabytes.
+// A file from before the Source: line existed is stale, so --quote can always name the official page. Only the first
+// 8 bytes are read, once per URL per run: indexes run to megabytes.
 const fresh = new Map();
 const isFresh = u => {
   if (!fresh.has(u.href)) {
     let ok = false;
     try {
-      if (Date.now() - statSync(fileFor(u)).mtimeMs < MAX_AGE && located(fileFor(u)).inside !== null) {
+      if (Date.now() - statSync(fileFor(u)).mtimeMs < MAX_AGE) {
         const fd = openSync(fileFor(u), 'r'), b = Buffer.alloc(8);
         try { readSync(fd, b, 0, 8, 0); } finally { closeSync(fd); }
         // A fallback read may be one section or a sidebar of a slow page: refetch it rather than trust it for a day.
@@ -571,10 +571,14 @@ for (const f of cacheFiles(SITES, 'cache cleanup')) {
 if (pruned) console.error(`removed ${pruned} expired cache files`);
 
 // A stored Source unlike the URL asked for means the page redirected: say so again, as the first run did. A file that
-// vanished or lost its Source line since the freshness check returns null and is fetched again.
+// vanished or lost its Source line since the freshness check, or that a symlink leads out to, returns null and is fetched again.
 const fromCache = u => {
   let t;
-  try { t = readFileSync(fileFor(u), 'utf8'); } catch { return null; }
+  try {
+    const { real, inside } = located(fileFor(u));
+    if (inside === null) return null;
+    t = readFileSync(real, 'utf8');
+  } catch { return null; }
   const m = t.match(SOURCE);
   if (!m) return null;
   const src = m[0].slice(8).trim(), to = URL.canParse(src) && new URL(src), hop = to && !sameDoc(to, new URL(official(u)));
@@ -858,10 +862,11 @@ try {
     if (indexKind(slash(relative(out, f))) === 'index' && !expanded) { expand(f); continue; }
     console.log(`\n== ${slash(relative(out, f))}\n${grep(f, terms).join('\n') || 'no match'}`);
     const side = `${f}.links.txt`, name = slash(relative(out, side));
-    if (!statSync(side, { throwIfNoEntry: false })) continue;
-    if (located(side).inside === null) { console.error(`skipped ${name}: outside the cache`); continue; }
-    const links = grep(side, terms);
-    if (links.length) console.log(`== ${name}\n${links.join('\n')}`);
+    try {
+      if (located(side).inside === null) { console.error(`skipped ${name}: outside the cache`); continue; }
+      const links = grep(side, terms);
+      if (links.length) console.log(`== ${name}\n${links.join('\n')}`);
+    } catch (e) { if (e.code !== 'ENOENT') throw e; } // no links file, or another run removed it
   }
 } finally {
   await browser.close();
