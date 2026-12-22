@@ -385,6 +385,7 @@ test('--search skips a symlink that leads out of the cache', { skip: process.pla
     const r = run(dir, '--search', 'limit');
     assert.equal(r.code, 0, r.err);
     assert.match(r.out, /page\.md:4: The limit is 100\./);
+    assert.match(r.err, /^skipped developer\.salesforce\.com\/docs\/link\.md: outside the cache$/m);
     assert.doesNotMatch(r.out, /SECRET/);
   }
 });

@@ -367,7 +367,7 @@ if (args[0] === '--search') {
     // At most PER_FILE lines a file, so ties across files cannot all come from the one that sorts first.
     try {
       const { real, inside } = located(f);
-      if (inside === null) continue;
+      if (inside === null) { console.error(`skipped ${rel}: outside the cache`); continue; }
       const ms = matches(rel, readFileSync(real, 'utf8'), t); total += ms.length; all.push(...rank(ms, PER_FILE));
     } catch (e) { if (e.code !== 'ENOENT') throw e; }
   }
