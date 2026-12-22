@@ -390,6 +390,28 @@ test('--search skips a symlink that leads out of the cache', { skip: process.pla
   }
 });
 
+test('a fetch reads no cached page or links file through a symlink that leads out of the cache', { skip: process.platform === 'win32' && 'a file symlink needs extra rights' }, () => {
+  const at = p => `https://developer.salesforce.com/docs/a/b/c/${p}.md`, away = tempDir('sf-docs-away-');
+  const page = join(away, 'page.md'), links = join(away, 'links.txt');
+  writeFileSync(page, `Source: ${at('linked')}\nThe limit is SECRET1.`);
+  writeFileSync(links, 'The limit is SECRET2.');
+  const real = `# Page\n\nThe limit is 100.\n\n${lines(40, i => `Filler line ${i} with enough words to read as a page.`)}`;
+  const r = withStub(STUB, { STUB: JSON.stringify({ raw: { '/docs/a/b/c/linked.md': real } }) }, out => {
+    const dir = join(out, 'developer.salesforce.com/docs/a/b/c');
+    mkdirSync(dir, { recursive: true });
+    symlinkSync(page, join(dir, 'linked.md'));
+    writeFileSync(join(dir, 'kept.md'), `Source: ${at('kept')}\nThe limit is 200.`);
+    symlinkSync(links, join(dir, 'kept.md.links.txt'));
+  }, '--terms', 'limit', at('linked'), at('kept'));
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /The limit is 100\./); // fetched again
+  assert.match(r.out, /The limit is 200\./); // a real cached page is still served
+  assert.doesNotMatch(r.out, /SECRET1/);
+  assert.doesNotMatch(r.out, /SECRET2/);
+  assert.match(r.err, /^skipped developer\.salesforce\.com\/docs\/a\/b\/c\/kept\.md\.links\.txt: outside the cache$/m);
+  assert.match(readFileSync(page, 'utf8'), /SECRET1/); // the new copy replaced the link, not the file it led to
+});
+
 test('--quote with no :line, or a line part it cannot read, names the form, not a chopped file name', () => {
   const out = cache({ 'developer.salesforce.com/docs/a/b/c/page.md': '# Page\n\nThe limit is 100.' });
   const f = 'developer.salesforce.com/docs/a/b/c/page.md';

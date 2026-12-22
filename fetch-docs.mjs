@@ -75,14 +75,22 @@ const RAW_TIMEOUT_MS = 30000;
 // Node's default user agent ("node") gets 403 from these hosts on cloud IPs (measured on a GitHub runner, 2026-12-04).
 // Name the agent instead: an honest user agent, not a browser's.
 const UA = { 'user-agent': 'sf-docs-agent (+https://github.com/drsaavedra/sf-docs-agent)' };
-// A file from before the Source: line existed is stale, so --quote can always name the official page. Only the first
-// 8 bytes are read, once per URL per run: indexes run to megabytes.
+// A cache file by real path, so no symlink leads out: its real path, and its path inside the cache or null when outside.
+let root; // the cache's real path, resolved once
+const located = f => {
+  root ??= realpathSync(out);
+  const real = realpathSync(f), inside = relative(root, real);
+  return { real, inside: inside.startsWith('..') || isAbsolute(inside) ? null : inside };
+};
+
+// Stale too: a file with no Source: line, so --quote can always name the official page, and one a symlink leads out to.
+// Only the first 8 bytes are read, once per URL per run: indexes run to megabytes.
 const fresh = new Map();
 const isFresh = u => {
   if (!fresh.has(u.href)) {
     let ok = false;
     try {
-      if (Date.now() - statSync(fileFor(u)).mtimeMs < MAX_AGE) {
+      if (Date.now() - statSync(fileFor(u)).mtimeMs < MAX_AGE && located(fileFor(u)).inside !== null) {
         const fd = openSync(fileFor(u), 'r'), b = Buffer.alloc(8);
         try { readSync(fd, b, 0, 8, 0); } finally { closeSync(fd); }
         // A fallback read may be one section or a sidebar of a slow page: refetch it rather than trust it for a day.
@@ -307,14 +315,6 @@ const grep = (file, t) => {
   const top = rank(rest, MAX_HITS, score); // rarity over the whole page, not only the lines left
   return [...top.map(m => [m.n, [show(m)]]), ...blocks.map(x => [x.a, x.out])].sort((x, y) => x[0] - y[0])
     .flatMap(x => x[1]).concat(more(rest, top));
-};
-
-// A cache file by real path, so no symlink leads out: its real path, and its path inside the cache or null when outside.
-let root; // the cache's real path, resolved once
-const located = f => {
-  root ??= realpathSync(out);
-  const real = realpathSync(f), inside = relative(root, real);
-  return { real, inside: inside.startsWith('..') || isAbsolute(inside) ? null : inside };
 };
 
 // --quote: the agent picks line numbers, the script copies the lines, so quotes are verbatim by construction.
@@ -852,8 +852,11 @@ try {
     // that lists itself cannot spawn without end.
     if (indexKind(slash(relative(out, f))) === 'index' && !expanded) { expand(f); continue; }
     console.log(`\n== ${slash(relative(out, f))}\n${grep(f, terms).join('\n') || 'no match'}`);
-    const links = statSync(`${f}.links.txt`, { throwIfNoEntry: false }) ? grep(`${f}.links.txt`, terms) : [];
-    if (links.length) console.log(`== ${slash(relative(out, f))}.links.txt\n${links.join('\n')}`);
+    const side = `${f}.links.txt`, name = slash(relative(out, side));
+    if (!statSync(side, { throwIfNoEntry: false })) continue;
+    if (located(side).inside === null) { console.error(`skipped ${name}: outside the cache`); continue; }
+    const links = grep(side, terms);
+    if (links.length) console.log(`== ${name}\n${links.join('\n')}`);
   }
 } finally {
   await browser.close();
