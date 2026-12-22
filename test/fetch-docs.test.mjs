@@ -1311,7 +1311,7 @@ test('--api names the URL as given when the budget runs out, and claims nothing 
   const u = `${DOCS}/api-rest/guide/q.md`;
   assert.match(fetched({}, '--budget', '0', '--api', '67.0', u).out, new RegExp(`^not fetched \\(time limit\\) ${u}$`, 'm'));
   const old = 'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_gov_limits.htm';
-  assert.ok(fetched({ raw: { [`${LIMITS}/v67.0/apex-gov-limits.md`]: NONE }, env: { NO_LAUNCH: '1' } }, '--api', '67.0', old).out.includes(`not fetched (no browser) ${old}\n`));
+  assert.ok(fetched({ raw: { [`${LIMITS}/v67.0/apex-gov-limits.md`]: NONE, [TOC('apexcode')]: '{"href":"apex_gov_limits.htm"}' }, env: { NO_LAUNCH: '1' } }, '--api', '67.0', old).out.includes(`not fetched (no browser) ${old}\n`));
   const r = fetched({ raw: { [`${REST}/v67.0/q.md`]: NONE, [`${REST}/q.md`]: { status: 403, body: 'no' } } }, '--api', '67.0', u).out;
   assert.match(r, /^403 /m);
   assert.doesNotMatch(r, /NEWEST/);
@@ -1352,19 +1352,21 @@ test('--org-version prints the org\'s version, else the project\'s, and nothing 
   assert.equal(ask(inner, 'x;ls')[0], 2);
 });
 
-test('--api reads an old Apex URL at its release with no topic list, even when the version check fails', () => {
+test('--api reads an old Apex URL at its release, with the list\'s letter case, or as given when a check fails', () => {
   const old = 'https://developer.salesforce.com/docs/atlas.en-us.apexref.meta/apexref/apex_enum_Schema_DisplayType.htm', at = old.replace('en-us.', 'en-us.262.0.');
-  for (const v of [NONE, { status: 403, body: 'no' }]) {
-    const r = fetched({ raw: { '/docs/platform/apex-ref/references/apex-ref/v67.0/apex-enum-schema-displaytype.md': v }, pages: { [at]: { text: 'Enum' } } }, '--api', '67.0', old);
-    assert.match(r.out, /read at that version \(atlas release 262\.0/, r.out);
-  }
+  const list = '{"href":"apex_enum_Schema_DisplayType.htm"}', no = { status: 403, body: 'no' }, said = /read at that version \(atlas release 262\.0/;
+  const go = (given, folder, toc) => fetched({ raw: { '/docs/platform/apex-ref/references/apex-ref/v67.0/apex-enum-schema-displaytype.md': folder, [TOC('apexref')]: toc }, pages: { [at]: { text: 'Enum' }, [old]: { text: 'New' } } }, '--api', '67.0', given).out;
+  assert.match(go(old.toLowerCase(), NONE, list), said);
+  assert.match(go(old, no, no), said);
+  assert.match(go(`${DOCS}/apex-ref/references/apex-ref/apex-enum-schema-displaytype.md`, NONE, { status: 200, body: list, fails: 1 }), said); // one retry
+  assert.match(go(old, NONE, '{"href":"other.htm"}'), /NEWEST docs read for \S+ \(no copy found at that version\)/); // new since that release
 });
 
 test('--api does not take a redirected version folder for a copy', () => {
   const u = `${DOCS}/api-rest/guide/q.md`;
   const r = fetched({ raw: { [`${REST}/v67.0/q.md`]: { status: 200, body: 'new', to: u }, [`${REST}/q.md`]: 'new' } }, '--api', '67.0', u);
   assert.match(r.out, /NEWEST docs read for \S+ \(no copy found at that version\)/);
-  assert.equal(existsSync(join(r.cache, `developer.salesforce.com${REST}/v67.0/q.md`)), false);
+  for (const f of ['', '.missing']) assert.equal(existsSync(join(r.cache, `developer.salesforce.com${REST}/v67.0/q.md${f}`)), false);
 });
 
 test('a release page refused as moved leaves the newest page\'s cached copy alone', () => {
@@ -1373,4 +1375,9 @@ test('a release page refused as moved leaves the newest page\'s cached copy alon
   const r = fetched({ pages: { [at]: { text: 'Guide', to: land } }, seed: { [file]: 5 } }, at);
   assert.match(r.out, /not saved: moved within its guide/);
   assert.equal(existsSync(join(r.cache, file)), true);
+  // The same when it lands on a new page under another name, which has an .md.
+  const md = `developer.salesforce.com${LIMITS}/apex-dev-guide.md`;
+  const t = fetched({ raw: { [`${LIMITS}/apex-dev-guide.md`]: 'Guide' }, pages: { [at]: { text: 'Guide', to: `https://${md.replace(/md$/, 'html')}` } }, seed: { [md]: 5 } }, at);
+  assert.match(t.out, /not saved: landed on another page/);
+  assert.equal(existsSync(join(t.cache, md)), true);
 });

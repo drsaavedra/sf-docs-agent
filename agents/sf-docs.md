@@ -72,7 +72,8 @@ that, the printed output is the limit, not time.
   version listed and for a release that orgs do not have yet.
 - `--api 67.0` reads each page as that API version has it. Pass it on every page fetch when the brief gives a version,
   with the plain URLs from the index: the script finds the copy. It prints one line a page:
-  `api 67.0: <url> read at that version`; `NEWEST docs read for <url> (<why>)`, where `<why>` says whether no copy was found or the check failed; or
+  `api 67.0: <url> read at that version`; `NEWEST docs read for <url> (<why>)`, where `<why>` is the reason. When it asks for the page's new URL, find that
+  in the index and fetch it with `--api`; or
   `no copy read of <url>`, when nothing was saved. Fetch that one again without `--api`. Never write a version into a URL yourself: Help ignores `&release=`, and a
   versioned atlas URL outside the Apex guides opens the newest page.
   `--search 'a,b'` [`--site <host>`] prints the same ranked lines across every cached page except indexes and
