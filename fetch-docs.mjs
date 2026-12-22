@@ -248,7 +248,7 @@ const expand = f => {
 };
 // llms.txt and llms-<product>.txt, not a page whose cached name starts with llms (llms-overview.html.txt).
 const isLlms = rel => /(^|\/)llms(-[\w-]+)?\.txt$/i.test(rel);
-const LINK = /\]\(([^)\s]+)\)/g, VERSION = /\/(v\d+\.\d+)\//;
+const linkOf = line => /\]\(([^)\s]+)\)/.exec(line)?.[1] ?? '', VERSION = /\/(v\d+\.\d+)\//;
 const grep = (file, t) => {
   const text = readFileSync(file, 'utf8'), lines = text.split('\n'), rel = slash(relative(out, file)), kind = indexKind(rel);
   const links = file.endsWith('.links.txt');
@@ -264,9 +264,9 @@ const grep = (file, t) => {
     // An llms.txt index is one long list of pages: its matching lines are the answer, not the list.
     // An index can list a page once more per API version (/v67.0/), which would fill the cap: show the plain link, the
     // current page, and name the versions with one URL. One whose plain link did not match prints, so a term can ask for it.
-    const urls = new Set(all.flatMap(m => [...m.line.matchAll(LINK)].map(l => l[1]))), hidden = new Map();
+    const urls = new Set(all.map(m => linkOf(m.line))), hidden = new Map();
     const own = all.filter(m => {
-      const url = [...m.line.matchAll(LINK)][0]?.[1] ?? '', v = VERSION.exec(url)?.[1];
+      const url = linkOf(m.line), v = VERSION.exec(url)?.[1];
       if (!v || !urls.has(url.replace(VERSION, '/'))) return true;
       hidden.set(v, url);
       return false;

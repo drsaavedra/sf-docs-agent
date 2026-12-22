@@ -114,7 +114,8 @@ export const targets = r => [...URLS, ...products(r)]; // what a check of that l
 // A guide moved in or out changes the set, and so does a page at a new depth; an edited page does not.
 const guidesOf = text => [...new Set([...text.matchAll(/\]\((?:https?:\/\/developer\.salesforce\.com)?(\/docs\/[^\s)#?]+)/g)]
   .map(([, p]) => { const s = p.split('/'); return s.slice(0, Math.min(p.startsWith('/docs/atlas.') ? 3 : 5, s.length - 1)).join('/'); }))].sort();
-// The size of an index's links to one API version (/v68.0/) of a page it also links plain, the rule fetch-docs hides by.
+// The size of an index's links to one API version (/v68.0/) of a page it also links plain. fetch-docs hides
+// the same links, but looks for the plain one among a search's matches only.
 const LINK = /\]\(([^)\s]+)\)/, VERSION = /\/v\d+\.\d+\//;
 const versionedSize = text => {
   const lines = text.split('\n'), url = l => LINK.exec(l)?.[1] ?? '', urls = new Set(lines.map(url));
