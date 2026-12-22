@@ -354,10 +354,14 @@ test('--quote refuses a symlink that leads out of the cache, and reads a cache r
   assert.match(run(join(away, 'none'), '--quote', `${secret}:2`).err, /\(ENOENT: .*none'\)$/m); // names the missing cache, not the page
   writeFileSync(join(out, 'bare.md'), 'no source');
   assert.match(run(out, '--quote', 'bare.md:1').err, /^not a cached page: .*bare\.md \(no Source: line\)$/m);
-  const led = run(out, '--quote', 'dir/secret.md:2');
-  assert.match(led.err, /^not a cached page: .*secret\.md \(outside the cache\)$/m);
-  assert.doesNotMatch(led.out, /SECRET/);
-  assert.equal(led.code, 1);
+  const links = ['dir/secret.md'];
+  if (process.platform !== 'win32') { symlinkSync(secret, join(out, 'secret.md')); links.push('secret.md'); } // Windows wants extra rights
+  for (const f of links) {
+    const led = run(out, '--quote', `${f}:2`);
+    assert.match(led.err, /^not a cached page: .*secret\.md \(outside the cache\)$/m);
+    assert.doesNotMatch(led.out, /SECRET/);
+    assert.equal(led.code, 1);
+  }
   // The cache named by its link and the page by its real path, then the other way round.
   for (const [dir, file] of [[linked, join(out, page)], [out, join(linked, page)]]) {
     const r = run(dir, '--quote', `${file}:4`);
