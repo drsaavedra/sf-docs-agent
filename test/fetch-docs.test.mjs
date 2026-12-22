@@ -1250,3 +1250,14 @@ test('a term that starts with a separator, or is one, matches only as written', 
   assert.doesNotMatch(c, /Create a record/);
   assert.doesNotMatch(run(out, '--search', '_').out, /filler/);
 });
+
+test('--terms on an index shows a page once and names its API versions', () => {
+  const D = 'https://developer.salesforce.com/docs/p/g/references/r';
+  const out = cache({ 'developer.salesforce.com/docs/llms-v.txt': [lines(15, i => `- [Topic ${i}](${D}/t${i}.md)`), lines(15, i => `- [Topic ${i}](${D}/v68.0/t${i}.md)`),
+    `- [Topic archive](${D}/v67.0/archive.md)`, lines(20, i => `filler ${i}`)].join('\n') }); // past the short-page limit
+  const r = run(out, '--terms', 'topic', 'https://developer.salesforce.com/docs/llms-v.txt').out;
+  assert.equal(r.match(/\/r\/t\d+\.md\)/g)?.length, 15, r); // all 15 fit under the 20-line cap
+  assert.doesNotMatch(r, /^\d+: .*v68\.0|lower-ranked/m);
+  assert.match(r, /v67\.0\/archive\.md/); // no plain link: the versioned one is the page
+  assert.match(r, /^\(15 links to these pages at one API version not shown: v68\.0, such as \S+\/v68\.0\/t15\.md\)$/m);
+});

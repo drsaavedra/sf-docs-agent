@@ -248,6 +248,7 @@ const expand = f => {
 };
 // llms.txt and llms-<product>.txt, not a page whose cached name starts with llms (llms-overview.html.txt).
 const isLlms = rel => /(^|\/)llms(-[\w-]+)?\.txt$/i.test(rel);
+const LINK = /\]\(([^)\s]+)\)/g, VERSION = /\/(v\d+\.\d+)\//;
 const grep = (file, t) => {
   const text = readFileSync(file, 'utf8'), lines = text.split('\n'), rel = slash(relative(out, file)), kind = indexKind(rel);
   const links = file.endsWith('.links.txt');
@@ -259,7 +260,20 @@ const grep = (file, t) => {
   // A sitemap lists each article twice (<loc> and its alternates): keep the <loc> line and show 40 articles.
   const map = kind === 'map', all = matches(null, text, t).filter(m => !map || m.line.includes('<loc>'));
   // An llms.txt index is one long list of pages: its matching lines are the answer, not the list.
-  if (map || links || isLlms(rel)) { const top = rank(all, map ? 40 : links ? MAX_LINKS : MAX_HITS); return [...top.map(show), ...more(all, top)]; }
+  if (map || links) { const top = rank(all, map ? 40 : MAX_LINKS); return [...top.map(show), ...more(all, top)]; }
+  if (isLlms(rel)) {
+    // An index can list a page once more per API version (/v67.0/), which would fill the cap: show the plain link, the
+    // current page, and name the versions with one URL, so the caller can still ask for one.
+    const urls = new Set([...text.matchAll(LINK)].map(m => m[1])), hidden = new Map();
+    const own = all.filter(m => {
+      const url = [...m.line.matchAll(LINK)][0]?.[1] ?? '', v = VERSION.exec(url)?.[1];
+      if (!v || !urls.has(url.replace(VERSION, '/'))) return true;
+      hidden.set(v, url);
+      return false;
+    });
+    const top = rank(own);
+    return [...top.map(show), ...more(own, top), ...(hidden.size ? [`(${all.length - own.length} links to these pages at one API version not shown: ${[...hidden.keys()].sort().join(', ')}, such as ${[...hidden.values()].at(-1)})`] : [])];
+  }
   // Lines a printed block shows are not repeated; the rest are ranked as before, and both print in page order.
   const score = scorer(all), blocks = all.length ? blockLines(lines, all, score) : [], rest = all.filter(m => !blocks.some(x => x.fits && m.n >= x.a && m.n <= x.b));
   const top = rank(rest, MAX_HITS, score); // rarity over the whole page, not only the lines left
