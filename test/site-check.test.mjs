@@ -313,3 +313,15 @@ test('the Help sitemap index must keep listing the child sitemap the check fetch
   const gone = parse([u], `200 3137 ${raw} -> help.salesforce.com/gone.txt`, out)[u];
   assert.deepEqual([gone.lists, drifted(was, gone), unfit(gone, u)], [null, true, true]);
 });
+
+test('an index that lists its pages again under an API version keeps its size', () => {
+  const out = tempDir('sf-docs-versions-'), u = 'https://developer.salesforce.com/docs/llms-x.txt', f = 'developer.salesforce.com/docs/llms-x.txt';
+  const list = v => Array.from({ length: 9 }, (_, i) => `- [T${i}](https://developer.salesforce.com/docs/p/g/references/r/${v}t${i}.md)\n`).join('');
+  const read = text => { mkdirSync(dirname(join(out, f)), { recursive: true }); writeFileSync(join(out, f), text); return parse([u], `200 ${text.length} /docs/llms-x.txt -> ${f}`, out)[u]; };
+  const was = read(list('')), doubled = read(list('') + list('v68.0/'));
+  assert.equal(doubled.chars, was.chars);
+  assert.equal(drifted(was, doubled), false);
+  // Pages listed only at one version count: losing them is drift.
+  const only = read(`- [A](https://developer.salesforce.com/docs/p/g/references/r/a.md)\n${list('v67.0/')}`);
+  assert.equal(drifted(only, read('- [A](https://developer.salesforce.com/docs/p/g/references/r/a.md)\n')), true);
+});

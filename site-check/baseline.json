@@ -473,7 +473,7 @@
   },
   "https://developer.salesforce.com/docs/llms-commerce-cloud.txt": {
     "status": 200,
-    "chars": 927103,
+    "chars": 760667,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -796,7 +796,7 @@
   },
   "https://developer.salesforce.com/docs/llms-metadata-coverage.txt": {
     "status": 200,
-    "chars": 6640,
+    "chars": 940,
     "kinds": "",
     "saved": true,
     "guides": [
