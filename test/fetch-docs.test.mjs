@@ -450,6 +450,16 @@ test('no file is deleted through a folder symlink that leads out of the cache', 
   assert.equal(existsSync(copy), true, 'the refused copy');
 });
 
+test('no missing marker is written through a folder symlink that leads out of the cache', () => {
+  const away = tempDir('sf-docs-away-'), url = 'https://developer.salesforce.com/docs/a/b/c/page.html';
+  const r = withStub(STUB, { STUB: JSON.stringify({ pages: { [url]: { text: 'The rendered page text.' } }, twin: { '/docs/a/b/c/page.md': { status: 404, body: '' } } }) }, out => {
+    mkdirSync(join(out, 'developer.salesforce.com'), { recursive: true });
+    symlinkSync(away, join(out, 'developer.salesforce.com/docs'), 'junction');
+  }, url);
+  assert.match(r.err, /^could not record missing twin .*page\.md\.missing: outside the cache$/m);
+  assert.equal(existsSync(join(away, 'a')), false);
+});
+
 test('--quote with no :line, or a line part it cannot read, names the form, not a chopped file name', () => {
   const out = cache({ 'developer.salesforce.com/docs/a/b/c/page.md': '# Page\n\nThe limit is 100.' });
   const f = 'developer.salesforce.com/docs/a/b/c/page.md';

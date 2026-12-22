@@ -83,6 +83,18 @@ const located = f => {
   return { real, inside: inside.startsWith('..') || isAbsolute(inside) ? null : inside };
 };
 
+// A reader never sees half a file: write a temp copy, then rename it into place. The pid in its name keeps two runs
+// saving one page from renaming each other's copy. A folder symlink that leads out of the cache is not written through.
+const put = (f, data) => {
+  const t = `${f}.${process.pid}.tmp`;
+  mkdirSync(out, { recursive: true });
+  let dir = dirname(f); // the nearest folder that exists, so none is made outside
+  while (!existsSync(dir)) dir = dirname(dir);
+  if (located(dir).inside === null) throw new Error('outside the cache');
+  mkdirSync(dirname(f), { recursive: true });
+  writeFileSync(t, data); renameSync(t, f);
+};
+
 // Every delete of a cached file: false, and nothing removed, when its folder is missing or a symlink leads it out of the cache.
 const drop = f => {
   if (!existsSync(dirname(f)) || located(dirname(f)).inside === null) return false;
@@ -114,7 +126,7 @@ const noTwin = t => { try { return Date.now() - statSync(`${fileFor(t)}.missing`
 // Failing to write a marker only costs a retry later, so it is reported and the run goes on.
 const markMissing = t => {
   const f = `${fileFor(t)}.missing`;
-  try { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, ''); }
+  try { put(f, ''); }
   catch (e) { console.error(`could not record missing twin ${slash(f)}: ${e.message}`); }
 };
 // The page a person would open: developer serves .md twins at .html, architect at the bare path.
@@ -592,17 +604,6 @@ const fromCache = u => {
   // Cached on another page before that was refused: refused again here, and emit removes the copy.
   return { p: u.origin + u.pathname + u.search, status: 200, body: t.slice(m[0].length), key: u.href, cached: true,
     note: ` (cached)${hop ? ` [redirected ${src}]` : ''}`, elsewhere: hop && landsElsewhere(u, to) };
-};
-// A reader never sees half a file: write a temp copy, then rename it into place. The pid in its name keeps two runs
-// saving one page from renaming each other's copy. A folder symlink that leads out of the cache is not written through.
-const put = (f, data) => {
-  const t = `${f}.${process.pid}.tmp`;
-  mkdirSync(out, { recursive: true });
-  let dir = dirname(f); // the nearest folder that exists, so none is made outside
-  while (!existsSync(dir)) dir = dirname(dir);
-  if (located(dir).inside === null) throw new Error('outside the cache');
-  mkdirSync(dirname(f), { recursive: true });
-  writeFileSync(t, data); renameSync(t, f);
 };
 for (const r of refused) console.log(`refused ${r}`);
 const results = [], seen = new Map(), saved = new Set(); // saved: files --terms prints matches from
