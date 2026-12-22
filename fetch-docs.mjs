@@ -583,8 +583,13 @@ const fromCache = u => {
     note: ` (cached)${hop ? ` [redirected ${src}]` : ''}`, elsewhere: hop && landsElsewhere(u, to) };
 };
 // A reader never sees half a file: write a temp copy, then rename it into place. The pid in its name keeps two runs
-// saving one page from renaming each other's copy.
-const put = (f, data) => { const t = `${f}.${process.pid}.tmp`; mkdirSync(dirname(f), { recursive: true }); writeFileSync(t, data); renameSync(t, f); };
+// saving one page from renaming each other's copy. A folder symlink that leads out of the cache is not written through.
+const put = (f, data) => {
+  const t = `${f}.${process.pid}.tmp`;
+  mkdirSync(dirname(f), { recursive: true });
+  if (located(dirname(f)).inside === null) throw new Error('outside the cache');
+  writeFileSync(t, data); renameSync(t, f);
+};
 for (const r of refused) console.log(`refused ${r}`);
 const results = [], seen = new Map(), saved = new Set(); // saved: files --terms prints matches from
 let ok = 0;

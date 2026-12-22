@@ -412,6 +412,16 @@ test('a fetch reads no cached page or links file through a symlink that leads ou
   assert.match(readFileSync(page, 'utf8'), /SECRET1/); // the new copy replaced the link, not the file it led to
 });
 
+test('a page is not saved through a folder symlink that leads out of the cache', () => {
+  const away = tempDir('sf-docs-away-'), real = lines(40, i => `Filler line ${i} with enough words to read as a page.`);
+  const r = withStub(STUB, { STUB: JSON.stringify({ raw: { '/docs/a/page.md': real } }) }, out => {
+    mkdirSync(join(out, 'developer.salesforce.com'), { recursive: true });
+    symlinkSync(away, join(out, 'developer.salesforce.com/docs'), 'junction');
+  }, 'https://developer.salesforce.com/docs/a/page.md');
+  assert.match(r.out, /^200 \d+ \/docs\/a\/page\.md not saved: outside the cache$/m);
+  assert.equal(existsSync(join(away, 'a/page.md')), false);
+});
+
 test('--quote with no :line, or a line part it cannot read, names the form, not a chopped file name', () => {
   const out = cache({ 'developer.salesforce.com/docs/a/b/c/page.md': '# Page\n\nThe limit is 100.' });
   const f = 'developer.salesforce.com/docs/a/b/c/page.md';
