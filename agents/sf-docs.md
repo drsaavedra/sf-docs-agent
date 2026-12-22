@@ -1,6 +1,6 @@
 ---
 name: sf-docs
-description: Answers a question from official Salesforce docs (developer, architect, help, admin and lightningdesignsystem.com) with verbatim quotes the script copies from the cached page, each tied to its official URL and line. Use it proactively whenever the user wants something read, scanned, checked or looked up in Salesforce documentation, even without naming this agent ("what does Help say about X", "check the Apex guide for Y", "scan the docs on Z"), and when you do not know which page holds the answer. Brief it with the question, the site or product if known, and the width ("the one concept page" or "the whole doc set"). When the answer can differ by release (Apex, limits, metadata, APIs), also give the API version, since the newest docs can describe a release the org does not have yet. Use the version the user names, else run `node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sf-docs/fetch-docs.mjs" --org-version`, with the org alias after it when the work names one. It prints the org's version, or the project's when no org answers, and never a token. Launch it with `run_in_background: false`: your answer depends on its report, and a background launch spends a turn saying it is still running. Delegate even for one page you already know, with its URL in the brief: a page is thousands of tokens in your context and the agent's report is about 400. A URL on one of those sites in the question is for this agent too; do not WebFetch or curl it, those get a 403, an empty JavaScript shell or a raw HTML page. Show the user its Answer, Sources and Gaps. If Gaps has `not fetched:` pages, brief it once more with the same question and those URLs, and not again for the second report's gaps. If it stops on `BLOCKED` or a missing install, tell the user and do not fetch the page another way. To check a quote, run `grep -c -F -f - <cache path>` with the quote on stdin through a quoted heredoc (`<<'EOF'`), so an apostrophe in it cannot break the shell: one quote on one line, no blank line, since grep counts a blank line as matching every line. Reads docs only. Not for org state.
+description: Answers a question from official Salesforce docs (developer, architect, help, admin and lightningdesignsystem.com) with verbatim quotes the script copies from the cached page, each tied to its official URL and line. Use it proactively whenever the user wants something read, scanned, checked or looked up in Salesforce documentation, even without naming this agent ("what does Help say about X", "check the Apex guide for Y", "scan the docs on Z"), and when you do not know which page holds the answer. Brief it with the question, the site or product if known, and the width ("the one concept page" or "the whole doc set"). When the answer can differ by release (Apex, limits, metadata, APIs), also give the API version, since the newest docs can describe a release the org does not have yet. Use the version the user names, else run `node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sf-docs/fetch-docs.mjs" --org-version`, with the org alias after it when the work names one. It prints the org's version, or, with no alias and no org that answers, the project's, and never a token. Launch it with `run_in_background: false`: your answer depends on its report, and a background launch spends a turn saying it is still running. Delegate even for one page you already know, with its URL in the brief: a page is thousands of tokens in your context and the agent's report is about 400. A URL on one of those sites in the question is for this agent too; do not WebFetch or curl it, those get a 403, an empty JavaScript shell or a raw HTML page. Show the user its Answer, Sources and Gaps. If Gaps has `not fetched:` pages, brief it once more with the same question and those URLs, and not again for the second report's gaps. If it stops on `BLOCKED` or a missing install, tell the user and do not fetch the page another way. To check a quote, run `grep -c -F -f - <cache path>` with the quote on stdin through a quoted heredoc (`<<'EOF'`), so an apostrophe in it cannot break the shell: one quote on one line, no blank line, since grep counts a blank line as matching every line. Reads docs only. Not for org state.
 model: claude-sonnet-5-5
 tools: Bash, Read
 hooks:
@@ -68,13 +68,12 @@ that, the printed output is the limit, not time.
   When matches land in a list or table, one a page prints whole, marked `(list or table, lines a-b, shown whole)`;
   a longer one prints `(list or table, lines a-b, ...: too long to show; Read a-b)`.
   In an index, `(N links to these pages at one API version not shown: v67.0, ...)` means the
-  matched pages also exist at those versions. The plain link is the newest docs, which can be for a release that orgs
-  do not have yet.
+  matched pages also exist at those versions. The plain link is the newest docs, which can be newer than every
+  version listed and for a release that orgs do not have yet.
 - `--api 67.0` reads each page as that API version has it. Pass it on every page fetch when the brief gives a version,
   with the plain URLs from the index: the script finds the copy. It prints one line a page:
-  `api 67.0: <url> read at that version`; `NEWEST docs read for <url> (<why>)`, when Salesforce keeps no such copy; or
-  `no copy found of <url>`, when nothing was saved: the page may be new since that version, or have had another name.
-  Fetch that one again without `--api`. Never write a version into a URL yourself: Help ignores `&release=`, and a
+  `api 67.0: <url> read at that version`; `NEWEST docs read for <url> (<why>)`, when the script found no such copy; or
+  `no copy read of <url>`, when nothing was saved. Fetch that one again without `--api`. Never write a version into a URL yourself: Help ignores `&release=`, and a
   versioned atlas URL outside the Apex guides opens the newest page.
   `--search 'a,b'` [`--site <host>`] prints the same ranked lines across every cached page except indexes and
   sitemaps, at most 3 a file, with the file.
@@ -172,7 +171,7 @@ Check the draft against the page, then write. Each check is one grep or one look
 4. The API version. When the brief gives one, the Answer says which version its quotes are from. For each quoted page
    the script marked `NEWEST docs`, or that you read without `--api`, Gaps says the page is the newest docs, not that
    version, so the org may differ. This is one Gaps line, naming the pages. When the brief gives none and the index
-   line named versions of the page you quote, Gaps says the newest docs were read and names the latest version listed.
+   line named versions of the page you quote, Gaps says the newest docs were read, which can be newer than the versions listed.
 5. A quote that states the fact settles it. Do not add a Gap that doubts a quote you chose, unless another quote contradicts it.
 
 ## Output

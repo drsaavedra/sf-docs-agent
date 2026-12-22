@@ -45,7 +45,7 @@ if (args[0] === '--org-version') {
   let list = [];
   try { list = JSON.parse(r.stdout).map(v => Number(v.version)).filter(Number.isFinite); } catch { /* not a version list: the reason is printed below */ }
   if (list.length) { console.log(`API version ${Math.max(...list).toFixed(1)} (org ${org ?? 'set as default'})`); process.exit(0); }
-  const why = r.error?.code ?? /Error[^\n]*/.exec((r.stderr ?? '').replace(/\x1b\[[\d;]*m/g, ''))?.[0] ?? `sf exit ${r.status}`;
+  const why = r.error?.code ?? /Error[^\n]*/.exec((r.stderr ?? '').replace(/\x1b\[[\d;]*m/g, ''))?.[0] ?? (r.status === 0 ? 'sf printed no version list' : `sf exit ${r.status}`);
   // An org named by the caller that does not answer is not replaced by a project that may be for another org.
   for (let d = process.cwd(); !org; d = dirname(d)) {
     try {
@@ -59,7 +59,7 @@ if (args[0] === '--org-version') {
   process.exit(1);
 }
 // --api 67.0: read each page as that API version has it, where the site has a copy.
-const ai = args.indexOf('--api'), api = ai >= 0 ? /^(\d{2,3})(\.0)?$/.exec(args.splice(ai, 2)[1] ?? '')?.[1] : '';
+const ai = args.indexOf('--api'), api = ai >= 0 ? /^([1-9]\d{1,2})(\.0)?$/.exec(args.splice(ai, 2)[1] ?? '')?.[1] : '';
 // --expanded: set only by expand() on its child run, so an index there is listed, not expanded again.
 const ei = args.indexOf('--expanded'), expanded = ei >= 0 && !!args.splice(ei, 1);
 if (!args.length || !out || api === undefined || Number.isNaN(deadline) || (ti >= 0 && !terms.length)) { console.error('usage: node fetch-docs.mjs [--out dir] [--budget seconds] [--api 67.0] [--terms a,b] <url | /docs/path.md> ...\n       node fetch-docs.mjs --org-version [<org alias>]\n       node fetch-docs.mjs [--out dir] --search a,b [--site <host>]\n       node fetch-docs.mjs [--out dir] --quote <cache file>:<line>[,<line>...] ...'); process.exit(2); }
@@ -275,6 +275,7 @@ const expand = f => {
 };
 // llms.txt and llms-<product>.txt, not a page whose cached name starts with llms (llms-overview.html.txt).
 const isLlms = rel => /(^|\/)llms(-[\w-]+)?\.txt$/i.test(rel);
+const HELP_MAP = /^\/apex\/Help_\w*SiteMap/i; // Help's sitemaps have no extension
 const linkOf = line => /\]\(([^)\s]+)\)/.exec(line)?.[1] ?? '', VERSION = /\/(v\d+\.\d+)\//;
 const grep = (file, t) => {
   const text = readFileSync(file, 'utf8'), lines = text.split('\n'), rel = slash(relative(out, file)), kind = indexKind(rel);
@@ -299,7 +300,7 @@ const grep = (file, t) => {
       return false;
     });
     const top = rank(own);
-    return [...top.map(show), ...more(own, top), ...(hidden.size ? [`(${all.length - own.length} links to these pages at one API version not shown: ${[...hidden.keys()].sort((a, b) => a.slice(1) - b.slice(1)).join(', ')}, such as ${[...hidden.values()].at(-1)})`] : [])];
+    return [...top.map(show), ...more(own, top), ...(hidden.size ? [`(${all.length - own.length} links to these pages at one API version not shown: ${[...hidden.keys()].sort((a, b) => a.slice(1) - b.slice(1)).join(', ')}, such as ${[...hidden.values()].at(-1)}; the links above can be newer)`] : [])];
   }
   // Lines a printed block shows are not repeated; the rest are ranked as before, and both print in page order.
   const score = scorer(all), blocks = all.length ? blockLines(lines, all, score) : [], rest = all.filter(m => !blocks.some(x => x.fits && m.n >= x.a && m.n <= x.b));
@@ -417,27 +418,39 @@ const twinOf = u => {
 // --api: Salesforce keeps a page's older versions in a folder before its file name (/v67.0/), and Apex ones from before
 // those folders on atlas, by release number (API 67.0 is release 262). Neither: the page as given, and a line says so.
 const versioned = p => VERSION.test(p) || /^\/docs\/atlas\.[^/]*\.\d+\.\d+\./.test(p);
-const atVersion = []; // [URL as given, URL read, why not]
+const release = api * 2 + 128, atVersion = []; // [URL as given, URL read, why not]
+const probed = new Map(); // a version's copy read by the check below, so the raw pass does not fetch it again
+const read = u => fetch(u, { headers: UA, signal: AbortSignal.timeout(Math.max(1, Math.min(15000, deadline - Date.now()))) })
+  .then(async x => ({ status: x.status, body: await x.text(), to: x.url })).catch(e => ({ status: 0, body: e.cause?.code || e.name }));
+// Atlas topic names are case-sensitive (apex_enum_Schema_DisplayType) and the new docs' are lower case, so the name comes
+// from the release's own topic list. ponytail: up to 2 MB, fetched once a run and not cached.
+const topics = {};
+const topicOf = async (g, slug) => {
+  const r = await (topics[g] ??= read(`https://developer.salesforce.com/docs/get_document/atlas.en-us.${release}.0.${g}.meta`));
+  if (r.status !== 200) return { why: `could not check release ${release}.0, ${r.status || r.body}` };
+  const key = n => n.toLowerCase().replaceAll('-', '_');
+  return { name: [...r.body.matchAll(/([\w-]+)\.htm/g)].map(m => m[1]).find(n => key(n) === key(slug)) };
+};
 const pick = async u => {
-  if (/\.(txt|xml)$/.test(u.pathname) || /^\/apex\//.test(u.pathname) || versioned(u.pathname)) return u; // an index, or a version already named
+  if (/\.(txt|xml)$/.test(u.pathname) || HELP_MAP.test(u.pathname) || versioned(u.pathname) || Date.now() >= deadline) return u; // an index, a version already named, or no time left
   const keep = why => { atVersion.push([u, u, why]); return u; }, use = v => { atVersion.push([u, v]); return v; };
   if (u.host !== 'developer.salesforce.com') return keep('this site has only the newest docs');
-  const release = `.${api * 2 + 128}.0.`, old = /^\/docs\/atlas\.en-us\.(apexcode|apexref)\.meta\//;
-  if (old.test(u.pathname)) return use(new URL(u.href.replace('/atlas.en-us.', `/atlas.en-us${release}`)));
-  const t = u.pathname.endsWith('.md') ? u : twinOf(u);
-  if (!t) return keep('no versions of this kind of page');
+  const old = /^\/docs\/atlas\.en-us\.apex(code|ref)\.meta\/[^/]+\/([^/]+)\.htm$/.exec(u.pathname);
+  const g = old && (old[1] === 'code' ? 'apex-dev' : 'apex-ref');
+  const t = old ? new URL(`/docs/platform/${g}/references/${g}/${old[2].toLowerCase().replaceAll('_', '-')}.md`, u) : u.pathname.endsWith('.md') ? u : twinOf(u);
+  if (!t) return keep(guide(u.pathname) ? 'an old URL: give the page\'s new one, from its index' : 'no versions of this kind of page');
   const v = new URL(t.href.replace(/\/([^/]+)$/, `/v${api}.0/$1`));
   if (isFresh(v)) return use(v);
-  let why = '';
   if (!noTwin(v)) {
-    // ponytail: a copy that exists is fetched twice (this check, then the read). HEAD answers 404 for pages GET serves.
-    const r = await fetch(v, { headers: UA, signal: AbortSignal.timeout(15000) }).then(async x => ({ status: x.status, body: await x.text() })).catch(e => ({ status: 0, body: e.cause?.code || e.name }));
-    if (r.status === 200 && !missingTwin(200, r.body)) return use(v);
-    if (missingTwin(r.status, r.body)) markMissing(v); else why = `could not check, ${r.status || r.body}`; // a 403 is not "no such page"
+    const r = await read(v); // not HEAD: it answers 404 for pages GET serves
+    if (r.status === 200 && !missingTwin(200, r.body)) { probed.set(v.href, r); return use(v); }
+    if (!missingTwin(r.status, r.body)) return keep(`could not check, ${r.status || r.body}`); // a 403 is not "no such page"
+    markMissing(v);
   }
-  const apex = /^\/docs\/platform\/apex-(dev|ref)\/references\/apex-\1\/(apex-[^/]+)\.md$/.exec(t.pathname);
-  if (!why && apex) { const g = apex[1] === 'dev' ? 'apexcode' : 'apexref'; return use(new URL(`/docs/atlas.en-us${release}${g}.meta/${g}/${apex[2].replaceAll('-', '_')}.htm`, u)); }
-  return keep(why || 'no copy found at that version');
+  const apex = /^\/docs\/platform\/apex-(dev|ref)\/references\/apex-\1\/([^/]+)\.md$/.exec(t.pathname);
+  if (!apex) return keep('no copy found at that version');
+  const book = apex[1] === 'dev' ? 'apexcode' : 'apexref', { name, why } = await topicOf(book, apex[2]);
+  return name ? use(new URL(`/docs/atlas.en-us.${release}.0.${book}.meta/${book}/${name}.htm`, u)) : keep(why ?? 'no copy found at that version');
 };
 if (api) for (let i = 0; i < given.length; i += 5) given.splice(i, 5, ...await Promise.all(given.slice(i, i + 5).map(pick)));
 const SPEC = /^::component-specification\{[^}\n]*\}$/m;
@@ -625,7 +638,8 @@ const emit = r => {
 // The URL as given, so the caller reruns the page it asked for rather than its .md twin.
 const skippedAs = new Map(), skippedWhy = {}; // key -> the URL its not-fetched line printed, for the same lines
 const skip = (key, why = 'time limit') => {
-  skippedAs.set(key, asked.get(key)?.href ?? key); skippedWhy[why] = (skippedWhy[why] ?? 0) + 1;
+  const at = asked.get(key)?.href ?? key; // with --api, the URL as given, so a rerun looks for the version again
+  skippedAs.set(key, atVersion.find(([, v]) => v.href === at)?.[0].href ?? at); skippedWhy[why] = (skippedWhy[why] ?? 0) + 1;
   console.log(`not fetched (${why}) ${skippedAs.get(key)}`);
 };
 for (const u of urls.filter(isFresh)) { const r = fromCache(u); if (r) emit(r); else fresh.set(u.href, false); }
@@ -653,7 +667,7 @@ try {
   // Cached: a page written in the last 24 h is read from disk, so later agents and sessions skip the fetch.
   const todo = urls.filter(u => !isFresh(u));
   // Help serves its sitemaps (and the KB ones, Help_DocSiteMap...) from extensionless /apex/ URLs; others end .xml.
-  const raw = todo.filter(u => /\.(md|txt|xml)$/.test(u.pathname) || /^\/apex\/Help_\w*SiteMap/i.test(u.pathname));
+  const raw = todo.filter(u => /\.(md|txt|xml)$/.test(u.pathname) || HELP_MAP.test(u.pathname));
   const rendered = todo.filter(u => !raw.includes(u));
   // A twin that failed (some API reference pages have none) falls back to the URL as given, rendered at the end.
   // A component page's .md holds a ::component-specification placeholder where its attribute table is: the read waits
@@ -683,7 +697,8 @@ try {
     let next = 0, down = '', answered = false;
     await Promise.all(Array.from({ length: 5 }, async () => {
       while (next < paths.length) {
-        const k = next++, p = paths[k];
+        const k = next++, p = paths[k], had = probed.get(origin + p);
+        if (had) { got[k] = { p, ...had }; continue; }
         if (Date.now() >= deadline) { got[k] = { p, late: true }; continue; }
         if (down) { got[k] = { p, status: 0, body: down }; continue; }
         // One retry on a network error (Node's fetch sees a connect timeout now and then), never on our own 30 s
@@ -742,6 +757,8 @@ try {
     // Old atlas URLs (and the LDS home) redirect to pages that have a .md twin: true once it is emitted. Any failure
     // (late navigation, body error, 15 s hang) keeps the rendered text and sets the note that says why.
     let failed = '', tried = '';
+    // A release's URL that lands on the newest page is saved as that page, never as the release a later --search would trust.
+    const newest = to => versioned(u.pathname) && !versioned(to.pathname);
     const readTwin = async (to, links) => {
       const moved = !sameDoc(to, u) && twinOf(to);
       if (!moved || moved.href !== tried) failed = ''; // a note from load does not describe a page the render ended on
@@ -755,7 +772,7 @@ try {
       if (gone) markMissing(moved);
       if (!tw.why && !gone && tw.status === 200) {
         const r = { p: u.href, status: 200, body: tw.body, md: true, links, key: u.href, src: official(moved), note: ` [twin ${moved.pathname}] [redirected ${official(moved)}]`,
-          elsewhere: landsElsewhere(u, to) }; // only once read: a redirect at load can be a stop on the way
+          elsewhere: landsElsewhere(u, to), ...(newest(to) && { key: moved.href }) }; // only once read: a redirect at load can be a stop on the way
         if (!deferSpec(r, moved.pathname)) emit(r);
         return true;
       }
@@ -791,7 +808,7 @@ try {
     // A mistyped atlas topic lands on another topic of its guide at 200, and a rename looks the same: never cached under the asked name.
     const within = hop && /\.html?$/.test(u.pathname) && guide(u.pathname) && guide(u.pathname) === guide(to.pathname);
     // A shell (no container, extract failed, or API docs still not loaded at 20 s) is reported but never cached.
-    emit({ p: u.origin + u.pathname + u.search, status: nav?.status() ?? 0, body: text, links, key: u.href,
+    emit({ p: u.origin + u.pathname + u.search, status: nav?.status() ?? 0, body: text, links, key: hop && newest(to) && SITES.includes(to.host) ? to.href : u.href,
       src: hop && to.href, note: ` [${sel}]${hold ? ' [api docs did not load]' : ''}${hop}${failed}`, offsite: !SITES.includes(to.host), shell: sel === 'body' || hold, within,
       elsewhere: !!hop && landsElsewhere(u, to), fallback: sel === 'fallback' });
     await page.close();
@@ -802,12 +819,12 @@ try {
   for (const [g, k] of sameAs) console.log(`same ${g} as ${shown.get(k) ?? shown.get(asked.get(k)?.href) ?? skippedAs.get(k) ?? skippedAs.get(asked.get(k)?.href) ?? k}`);
   // What each page asked for at a version was read as: an atlas URL can still redirect to the newest page, or be refused.
   for (const [u, v, why] of atVersion) {
-    const r = results.find(x => x.key === v.href || x.key === twinOf(v)?.href), to = /\[redirected ([^\]\s]+)\]/.exec(r?.note ?? '')?.[1];
+    const r = results.find(x => x.key === v.href || x.key === twinOf(v)?.href || x.p === v.href), to = /\[redirected ([^\]\s]+)\]/.exec(r?.note ?? '')?.[1];
     if (!r) continue; // not fetched: its own line says so
-    if (why) console.log(`api ${api}.0: NEWEST docs read for ${u.href} (${why})`);
-    else if (r.status !== 200 || r.shell || r.within || r.elsewhere || r.offsite) console.log(`api ${api}.0: no copy found of ${u.href}; for the newest docs, fetch it without --api`);
+    if (r.status !== 200 || r.shell || r.within || r.elsewhere || r.offsite) { if (!why) console.log(`api ${api}.0: no copy read of ${u.href}; for the newest docs, fetch it without --api`); }
+    else if (why) console.log(`api ${api}.0: NEWEST docs read for ${u.href} (${why})`);
     else if (to && !versioned(new URL(to).pathname)) console.log(`api ${api}.0: NEWEST docs read for ${u.href} (its ${api}.0 URL redirects there)`);
-    else console.log(`api ${api}.0: ${u.href} read at that version${v.pathname.startsWith('/docs/atlas.') ? ` (atlas release ${api * 2 + 128}.0 is API ${api}.0)` : ''}`);
+    else console.log(`api ${api}.0: ${u.href} read at that version${v.pathname.startsWith('/docs/atlas.') ? ` (atlas release ${release}.0 is API ${api}.0)` : ''}`);
   }
   const late = skippedAs.size;
   console.log(`fetched ${urls.length - late}, 200 ${ok}, unique bodies ${seen.size}${refused.length ? `, refused ${refused.length}` : ''}${Object.entries(skippedWhy).map(([why, n]) => `, not fetched ${n} (${why})`).join('')}, out ${slash(out)}`);

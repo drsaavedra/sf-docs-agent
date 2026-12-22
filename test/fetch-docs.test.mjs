@@ -1259,7 +1259,7 @@ test('--terms on an index shows a page once and names its API versions', () => {
   assert.equal(r.match(/\/r\/t\d+\.md\)/g)?.length, 15, r); // all 15 fit under the 20-line cap
   assert.doesNotMatch(r, /^\d+: .*v68\.0|lower-ranked/m);
   assert.match(r, /v67\.0\/archive\.md/); // no plain link: the versioned one is the page
-  assert.match(r, /^\(17 links to these pages at one API version not shown: v9\.0, v10\.0, v68\.0, such as \S+\/v\d+\.0\/t\d+\.md\)$/m);
+  assert.match(r, /^\(17 links to these pages at one API version not shown: v9\.0, v10\.0, v68\.0, such as \S+\/v\d+\.0\/t\d+\.md; the links above can be newer\)$/m);
   const v = run(out, '--terms', 'v68.0', 'https://developer.salesforce.com/docs/llms-v.txt').out;
   assert.equal(v.match(/^\d+: .*v68\.0/gm)?.length, 15, v); // asked for by version: printed
   assert.doesNotMatch(v, /not shown/);
@@ -1274,14 +1274,44 @@ test('--api reads a page from its version folder, whichever way the page is give
   }
 });
 
+const TOC = g => `/docs/get_document/atlas.en-us.262.0.${g}.meta`, NONE = { status: 404, body: 'x' };
 test('--api reads an Apex page with no version folder from its release on atlas', () => {
-  const at = 'https://developer.salesforce.com/docs/atlas.en-us.262.0.apexcode.meta/apexcode/apex_gov_limits.htm', missing = { status: 404, body: 'x' };
-  const go = (page, given = `${DOCS}/apex-dev/references/apex-dev/apex-gov-limits.md`) => fetched({ raw: { [`${LIMITS}/v67.0/apex-gov-limits.md`]: missing, [`${LIMITS}/apex-gov-limits.md`]: 'new' }, pages: { [at]: page } }, '--api', '67.0', given).out;
-  assert.match(go({ text: 'Summer limits' }), /^api 67\.0: \S+ read at that version \(atlas release 262\.0 is API 67\.0\)$/m);
-  assert.match(go({ text: 'Summer limits' }, 'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_gov_limits.htm'), /^api 67\.0: \S+ read at that version \(atlas release 262\.0 is API 67\.0\)$/m);
-  // Atlas sends the newest release to the plain page: never reported as the version asked for.
-  assert.match(go({ text: 'x', to: `${DOCS}/apex-dev/references/apex-dev/apex-gov-limits.html` }), /^api 67\.0: NEWEST docs read for \S+ \(its 67\.0 URL redirects there\)$/m);
-  assert.match(go({ text: 'Guide', to: at.replace('apex_gov_limits', 'apex_dev_guide') }), /^api 67\.0: no copy found of \S+; for the newest docs, fetch it without --api$/m);
+  const at = 'https://developer.salesforce.com/docs/atlas.en-us.262.0.apexcode.meta/apexcode/apex_gov_limits.htm';
+  const go = (page, given = `${DOCS}/apex-dev/references/apex-dev/apex-gov-limits.md`) => fetched({ raw: { [`${LIMITS}/v67.0/apex-gov-limits.md`]: NONE, [`${LIMITS}/apex-gov-limits.md`]: 'new', [TOC('apexcode')]: '{"href":"apex_gov_limits.htm"}' }, pages: { [at]: page } }, '--api', '67.0', given);
+  const said = /^api 67\.0: \S+ read at that version \(atlas release 262\.0 is API 67\.0\)$/m;
+  assert.match(go({ text: 'Summer limits' }).out, said);
+  assert.match(go({ text: 'Summer limits' }, 'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_gov_limits.htm').out, said);
+  // Atlas can send a release to the newest page: never reported as the version asked for, nor cached under its name.
+  const moved = go({ text: 'x', to: `${DOCS}/apex-dev/references/apex-dev/apex-gov-limits.html` });
+  assert.match(moved.out, /^api 67\.0: NEWEST docs read for \S+ \(its 67\.0 URL redirects there\)$/m);
+  assert.equal(existsSync(join(moved.cache, `${at.slice(8)}.txt`)), false);
+  assert.match(readFileSync(join(moved.cache, `developer.salesforce.com${LIMITS}/apex-gov-limits.md`), 'utf8'), /\nnew$/);
+  assert.match(go({ text: 'Guide', to: at.replace('apex_gov_limits', 'apex_dev_guide') }).out, /^api 67\.0: no copy read of \S+; for the newest docs, fetch it without --api$/m);
+});
+
+test('--api tries the version folder first for an old Apex URL', () => {
+  const r = fetched({ raw: { [`${LIMITS}/v68.0/apex-gov-limits.md`]: 'old' } }, '--api', '68.0', 'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_gov_limits.htm');
+  assert.match(r.out, /^api 68\.0: \S+ read at that version$/m);
+  assert.doesNotMatch(r.err, /launched/);
+});
+
+test('--api takes an Apex Reference page\'s atlas name, case included, from the release\'s topic list', () => {
+  const ref = '/docs/platform/apex-ref/references/apex-ref', u = `https://developer.salesforce.com${ref}/apex-enum-schema-displaytype.md`;
+  const at = 'https://developer.salesforce.com/docs/atlas.en-us.262.0.apexref.meta/apexref/apex_enum_Schema_DisplayType.htm';
+  const raw = { [`${ref}/v67.0/apex-enum-schema-displaytype.md`]: NONE, [`${ref}/apex-enum-schema-displaytype.md`]: 'new' };
+  const r = fetched({ raw: { ...raw, [TOC('apexref')]: '{"href":"apex_enum_Schema_DisplayType.htm#x"}' }, pages: { [at]: { text: 'Enum' } } }, '--api', '67.0', u);
+  assert.match(r.out, /read at that version \(atlas release 262\.0/);
+  assert.equal(existsSync(join(r.cache, `developer.salesforce.com${ref}/v67.0/apex-enum-schema-displaytype.md.missing`)), true);
+  assert.match(fetched({ raw: { ...raw, [TOC('apexref')]: '{"href":"other.htm"}' } }, '--api', '67.0', u).out, /NEWEST docs read for \S+ \(no copy found at that version\)/);
+  assert.match(fetched({ raw: { ...raw, [TOC('apexref')]: { status: 403, body: 'x' } } }, '--api', '67.0', u).out, /NEWEST docs read for \S+ \(could not check release 262\.0, 403\)/);
+});
+
+test('--api names the URL as given when the budget runs out, and claims nothing of a page that failed', () => {
+  const u = `${DOCS}/api-rest/guide/q.md`;
+  assert.match(fetched({}, '--budget', '0', '--api', '67.0', u).out, new RegExp(`^not fetched \\(time limit\\) ${u}$`, 'm'));
+  const r = fetched({ raw: { [`${REST}/v67.0/q.md`]: NONE, [`${REST}/q.md`]: { status: 403, body: 'no' } } }, '--api', '67.0', u).out;
+  assert.match(r, /^403 /m);
+  assert.doesNotMatch(r, /NEWEST/);
 });
 
 test('--api says when it read the newest docs instead, and why', () => {
@@ -1293,7 +1323,8 @@ test('--api says when it read the newest docs instead, and why', () => {
   assert.equal(existsSync(join(r.cache, `developer.salesforce.com${REST}/v67.0/q.md.missing`)), false);
   const help = 'https://help.salesforce.com/s/articleView?id=a.htm&type=5';
   assert.match(fetched({ pages: { [help]: { text: 'Article' } } }, '--api', '67.0', help).out, /^api 67\.0: NEWEST docs read for \S+ \(this site has only the newest docs\)$/m);
-  for (const bad of ['Winter', '67.5']) assert.equal(fetched({}, '--api', bad, u).code, 2);
+  assert.match(fetched({ raw: { ...plain, [`${REST}/v67.0/q.md`]: { down: 'ECONNREFUSED' } } }, '--api', '67.0', u).out, /\(could not check, ECONNREFUSED\)/);
+  for (const bad of ['Winter', '67.5', '067']) assert.equal(fetched({}, '--api', bad, u).code, 2);
 });
 
 test('--org-version prints the org\'s version, else the project\'s, and nothing else sf says', { skip: process.platform === 'win32' }, () => {
@@ -1309,5 +1340,11 @@ test('--org-version prints the org\'s version, else the project\'s, and nothing 
   assert.deepEqual(ask(inner), [0, 'API version 66.0 (sourceApiVersion in sfdx-project.json; no org answered: Error (NoDefaultEnvError): none)']);
   assert.deepEqual(ask(inner, 'my-org'), [1, 'no API version found: Error (NoDefaultEnvError): none']); // the project may be for another org
   assert.equal(ask(bin)[0], 1);
+  sf(`echo 'a notice'`);
+  assert.match(ask(inner)[1], /^API version 66\.0 .*sf printed no version list\)$/);
+  const none = spawnSync(process.execPath, [SCRIPT, '--org-version'], { cwd: inner, encoding: 'utf8', env: { ...process.env, PATH: tempDir('sf-docs-empty-') } });
+  assert.match(none.stdout, /^API version 66\.0 .*no org answered: ENOENT\)$/m); // no Salesforce CLI
+  writeFileSync(join(project, 'sfdx-project.json'), '{');
+  assert.equal(ask(inner)[0], 1);
   assert.equal(ask(inner, 'x;ls')[0], 2);
 });

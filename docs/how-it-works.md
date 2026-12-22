@@ -70,8 +70,10 @@ answer is reported, not replaced by the project's version.
 | REST API, SOQL and SOSL, and other guides with no version folder | none: the newest docs |
 | Help, architect, admin, Lightning Design System | none: the newest docs |
 
-When there is no copy, the script reads the newest page and says so, and the agent repeats that in its gaps. A page it
-cannot find at that version may be new since then, or may have had another name.
+When there is no copy, the script reads the newest page and says so, and the agent repeats that in its gaps. The script
+takes an old Apex page's name from that release's own topic list. Of the new docs' page names, 99% of the Developer Guide's
+and 98% of the Reference's are in the list for release 262.0; the rest are new since then or had another name. The agent itself cannot run
+`--org-version`: its hook refuses it, so only Claude's main session asks an org.
 
 ## Limitations
 
