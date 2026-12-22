@@ -363,6 +363,11 @@ test('--quote refuses a symlink that leads out of the cache, and reads a cache r
     assert.equal(r.code, 0, r.err);
     assert.match(r.out, /- "The limit is 100\." \[1:4\]/);
   }
+  // One page under both names is one source, and a skipped line is named inside the cache.
+  const both = run(out, '--quote', `${join(out, page)}:4`, `${join(linked, page)}:2,99`);
+  assert.match(both.out, /- "# Page" \[1:2\]/);
+  assert.doesNotMatch(both.out, /^\[2\]/m);
+  assert.match(both.err, /^skipped developer\.salesforce\.com\/docs\/a\/b\/c\/page\.md:99: /m);
 });
 
 test('--quote with no :line, or a line part it cannot read, names the form, not a chopped file name', () => {

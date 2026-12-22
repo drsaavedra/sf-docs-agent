@@ -311,27 +311,26 @@ const grep = (file, t) => {
 
 // --quote: the agent picks line numbers, the script copies the lines, so quotes are verbatim by construction.
 if (args[0] === '--quote') {
-  const files = [], ev = [];
+  const files = new Map(), ev = []; // real path -> the page's URL
   for (const spec of args.slice(1)) {
     const m = spec.match(/^(.+):(\d+(?:,\d+)*)$/); // greedy: a Windows C:\... colon stays in the path
     if (!m) { console.error(`not <cache file>:<line>[,<line>...]: ${spec}`); continue; }
-    const file = isAbsolute(m[1]) ? m[1] : join(out, m[1]);
+    let file = isAbsolute(m[1]) ? m[1] : join(out, m[1]), inside, lines = [];
     // Only cached official pages: inside the cache dir by real path, so no symlink leads out, and starting with their Source: line.
-    let lines;
-    try { const inside = relative(realpathSync(out), realpathSync(file)); lines = inside.startsWith('..') || isAbsolute(inside) ? [] : readFileSync(file, 'utf8').split('\n'); }
-    catch { lines = []; }
+    try {
+      const real = realpathSync(file);
+      inside = relative(realpathSync(out), real);
+      if (!inside.startsWith('..') && !isAbsolute(inside)) lines = readFileSync(file = real, 'utf8').split('\n');
+    } catch { /* refused below */ }
     if (!lines[0]?.startsWith('Source: ')) { console.error(`not a cached page: ${slash(file)}`); continue; }
-    if (!files.includes(file)) files.push(file);
+    if (!files.has(file)) files.set(file, lines[0].slice(8).trim());
     for (const n of m[2].split(',').map(Number)) {
       const text = (lines[n - 1] || '').trim();
-      if (text && n > 1) ev.push(`- "${text}" [${files.indexOf(file) + 1}:${n}]`);
-      else console.error(`skipped ${slash(relative(out, file))}:${n}: empty, out of range or the Source line`);
+      if (text && n > 1) ev.push(`- "${text}" [${[...files.keys()].indexOf(file) + 1}:${n}]`);
+      else console.error(`skipped ${slash(inside)}:${n}: empty, out of range or the Source line`);
     }
   }
-  console.log(['Evidence:', ...ev, 'Sources:', ...files.map((f, i) => {
-    const src = (readFileSync(f, 'utf8').match(SOURCE) || ['Source: (unknown) '])[0].slice(8).trim();
-    return `[${i + 1}] ${src}\n    cache: ${slash(f)}`;
-  })].join('\n'));
+  console.log(['Evidence:', ...ev, 'Sources:', ...[...files].map(([f, src], i) => `[${i + 1}] ${src}\n    cache: ${slash(f)}`)].join('\n'));
   process.exit(ev.length ? 0 : 1);
 }
 
