@@ -436,6 +436,20 @@ test('a page is not saved through a folder symlink that leads out of the cache',
   assert.equal(existsSync(join(away, 'a')), false); // no folder either
 });
 
+test('no file is deleted through a folder symlink that leads out of the cache', () => {
+  const away = tempDir('sf-docs-away-'), u = `${ATLAS}/nope.htm`, old = join(away, 'old.txt'), copy = join(away, 'nope.htm.txt');
+  for (const f of [old, copy]) writeFileSync(f, 'mine');
+  utimesSync(old, new Date(), new Date(Date.now() - 10 * 24 * 3600_000));
+  const r = withStub(STUB, { STUB: JSON.stringify({ pages: { [u]: { text: 'Landing page text of the guide.', to: `${ATLAS}/meta_intro.htm` } } }) }, out => {
+    const guide = join(out, new URL(ATLAS).host, new URL(ATLAS).pathname);
+    mkdirSync(dirname(guide), { recursive: true });
+    symlinkSync(away, guide, 'junction');
+  }, u);
+  assert.match(r.out, /not saved: moved within its guide/, r.out + r.err); // the refusal that removes a cached copy
+  assert.equal(existsSync(old), true, 'the expired-page cleanup');
+  assert.equal(existsSync(copy), true, 'the refused copy');
+});
+
 test('--quote with no :line, or a line part it cannot read, names the form, not a chopped file name', () => {
   const out = cache({ 'developer.salesforce.com/docs/a/b/c/page.md': '# Page\n\nThe limit is 100.' });
   const f = 'developer.salesforce.com/docs/a/b/c/page.md';

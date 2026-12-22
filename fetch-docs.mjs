@@ -83,6 +83,13 @@ const located = f => {
   return { real, inside: inside.startsWith('..') || isAbsolute(inside) ? null : inside };
 };
 
+// Every delete of a cached file: false, and nothing removed, when its folder is missing or a symlink leads it out of the cache.
+const drop = f => {
+  if (!existsSync(dirname(f)) || located(dirname(f)).inside === null) return false;
+  rmSync(f, { force: true });
+  return true;
+};
+
 // A file from before the Source: line existed is stale, so --quote can always name the official page. Only the first
 // 8 bytes are read, once per URL per run: indexes run to megabytes.
 const fresh = new Map();
@@ -565,7 +572,7 @@ let pruned = 0;
 for (const f of cacheFiles(SITES, 'cache cleanup')) {
   try {
     const st = statSync(f);
-    if (st.isFile() && Date.now() - st.mtimeMs >= PRUNE_AGE) { rmSync(f); pruned++; }
+    if (st.isFile() && Date.now() - st.mtimeMs >= PRUNE_AGE && drop(f)) pruned++;
   } catch (e) { if (e.code !== 'ENOENT') console.error(`cache cleanup: ${e.message}`); } // ENOENT: another run removed it
 }
 if (pruned) console.error(`removed ${pruned} expired cache files`);
@@ -632,7 +639,7 @@ const emit = r => {
     tail = ` not saved: ${within ? 'moved within its guide' : 'landed on another page'}, fetch the [redirected] URL if that is the page you want`;
     // A copy cached under this name before the refusal would still answer --search: remove it, its links and marker.
     for (const f of [file, `${file}.links.txt`, `${file}.fallback`]) {
-      try { rmSync(f, { force: true }); } catch (e) { console.error(`refused copy not removed: ${slash(f)}: ${e.code || e.message}`); }
+      try { drop(f); } catch (e) { console.error(`refused copy not removed: ${slash(f)}: ${e.code || e.message}`); }
     }
   }
   else if (status === 200) {
@@ -648,9 +655,9 @@ const emit = r => {
       }
       catch (e) { werr = ` not saved: ${e.code || e.message}`; ok--; }
       // The page is saved either way; a marker left behind only means it is fetched again next time.
-      try { if (!r.fallback && !werr) rmSync(`${file}.fallback`, { force: true }); }
+      try { if (!r.fallback && !werr) drop(`${file}.fallback`); }
       catch (e) { console.error(`fallback marker not removed for ${p}: ${e.code || e.message}`); }
-      try { if (links && !werr) put(`${file}.links.txt`, `${links}\n`); else if (!werr) rmSync(`${file}.links.txt`, { force: true }); }
+      try { if (links && !werr) put(`${file}.links.txt`, `${links}\n`); else if (!werr) drop(`${file}.links.txt`); }
       catch (e) { console.error(`links not saved for ${p}: ${e.code || e.message}`); }
     }
     const rel = slash(relative(out, file));
