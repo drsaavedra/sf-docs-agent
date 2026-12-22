@@ -10,7 +10,7 @@
 import { chromium } from 'playwright-core';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -590,8 +590,11 @@ const fromCache = u => {
 // saving one page from renaming each other's copy. A folder symlink that leads out of the cache is not written through.
 const put = (f, data) => {
   const t = `${f}.${process.pid}.tmp`;
+  mkdirSync(out, { recursive: true });
+  let dir = dirname(f); // the nearest folder that exists, so none is made outside
+  while (!existsSync(dir)) dir = dirname(dir);
+  if (located(dir).inside === null) throw new Error('outside the cache');
   mkdirSync(dirname(f), { recursive: true });
-  if (located(dirname(f)).inside === null) throw new Error('outside the cache');
   writeFileSync(t, data); renameSync(t, f);
 };
 for (const r of refused) console.log(`refused ${r}`);

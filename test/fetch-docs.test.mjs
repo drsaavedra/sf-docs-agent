@@ -419,7 +419,7 @@ test('a page is not saved through a folder symlink that leads out of the cache',
     symlinkSync(away, join(out, 'developer.salesforce.com/docs'), 'junction');
   }, 'https://developer.salesforce.com/docs/a/page.md');
   assert.match(r.out, /^200 \d+ \/docs\/a\/page\.md not saved: outside the cache$/m);
-  assert.equal(existsSync(join(away, 'a/page.md')), false);
+  assert.equal(existsSync(join(away, 'a')), false); // no folder either
 });
 
 test('--quote with no :line, or a line part it cannot read, names the form, not a chopped file name', () => {
