@@ -10,7 +10,7 @@
 import { chromium } from 'playwright-core';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -316,10 +316,9 @@ if (args[0] === '--quote') {
     const m = spec.match(/^(.+):(\d+(?:,\d+)*)$/); // greedy: a Windows C:\... colon stays in the path
     if (!m) { console.error(`not <cache file>:<line>[,<line>...]: ${spec}`); continue; }
     const file = isAbsolute(m[1]) ? m[1] : join(out, m[1]);
-    // Only cached official pages: inside the cache dir and starting with their Source: line.
-    const inside = relative(out, file);
+    // Only cached official pages: inside the cache dir by real path, so no symlink leads out, and starting with their Source: line.
     let lines;
-    try { lines = inside.startsWith('..') || isAbsolute(inside) ? [] : readFileSync(file, 'utf8').split('\n'); }
+    try { const inside = relative(realpathSync(out), realpathSync(file)); lines = inside.startsWith('..') || isAbsolute(inside) ? [] : readFileSync(file, 'utf8').split('\n'); }
     catch { lines = []; }
     if (!lines[0]?.startsWith('Source: ')) { console.error(`not a cached page: ${slash(file)}`); continue; }
     if (!files.includes(file)) files.push(file);

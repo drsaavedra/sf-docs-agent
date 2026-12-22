@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { NO_BROWSER, SCRIPT, tempDir, withStub } from './harness.mjs';
 
@@ -342,6 +342,27 @@ test('a same line names the URL the time-limit line printed, not an internal .md
   const r = run(cache({}), '--budget', '0', 'https://developer.salesforce.com/docs/a/b/c/page.html', 'https://developer.salesforce.com/docs/a/b/c/page').out;
   assert.match(r, /^not fetched \(time limit\) https:\/\/developer\.salesforce\.com\/docs\/a\/b\/c\/page\.html$/m);
   assert.match(r, /^same https:\/\/developer\.salesforce\.com\/docs\/a\/b\/c\/page as https:\/\/developer\.salesforce\.com\/docs\/a\/b\/c\/page\.html$/m);
+});
+
+test('--quote refuses a symlink that leads out of the cache, and reads a cache reached through one', () => {
+  const page = 'developer.salesforce.com/docs/a/b/c/page.md', out = cache({ [page]: '# Page\n\nThe limit is 100.' });
+  const away = tempDir('sf-docs-away-'), secret = join(away, 'secret.md'), linked = join(away, 'cache');
+  writeFileSync(secret, 'Source: https://developer.salesforce.com/x\nSECRET');
+  symlinkSync(secret, join(out, 'link.md'));
+  symlinkSync(away, join(out, 'dir'), 'junction');
+  symlinkSync(out, linked, 'junction');
+  for (const f of ['link.md', 'dir/secret.md']) {
+    const r = run(out, '--quote', `${f}:2`);
+    assert.match(r.err, /^not a cached page: /m, f);
+    assert.doesNotMatch(r.out, /SECRET/, f);
+    assert.equal(r.code, 1, f);
+  }
+  // The cache named by its link and the page by its real path, then the other way round.
+  for (const [dir, file] of [[linked, join(out, page)], [out, join(linked, page)]]) {
+    const r = run(dir, '--quote', `${file}:4`);
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /- "The limit is 100\." \[1:4\]/);
+  }
 });
 
 test('--quote with no :line, or a line part it cannot read, names the form, not a chopped file name', () => {
