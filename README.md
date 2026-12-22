@@ -80,7 +80,8 @@ It covers developer.salesforce.com, architect.salesforce.com, help.salesforce.co
 2. **Reads the cleanest copy.** Where Salesforce publishes a `.md` copy of a page (the new developer docs, architect, SLDS 2), it reads that. Those copies, the indexes and the sitemaps load with plain Node `fetch`, no browser. Help, admin and some older guides have none, so it renders them in a headless browser, which starts only when a page needs it. No fake user agent, no stealth plugin.
 3. **Picks lines, not prose.** The model reads the cached page in the agent's own context and picks line numbers. A script copies those lines, each with its official URL.
 4. **Names what it missed.** A page it did not read, or a link it did not follow, comes back as a gap.
-5. **Reads each page once a day.** Pages are cached on your machine for 24 hours, by URL, and every session and project shares the cache. Ask again in another session and the page comes from disk: no network call, no browser. That makes rendered Help pages faster the second time ([runs](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/benchmarks.md#a-second-session-on-a-warm-cache)).
+5. **Reads your org's version.** The newest docs can describe a release your org does not have yet: in December 2026 the plain Apex pages were already Spring '27 (API 69.0) while orgs ran 68.0. Claude passes the agent your org's API version, or `sourceApiVersion` from `sfdx-project.json` when no org answers, and the agent reads that version where Salesforce keeps one. Where it doesn't, the answer says it came from the newest docs. [Which docs have versions](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/how-it-works.md#api-versions)
+6. **Reads each page once a day.** Pages are cached on your machine for 24 hours, by URL, and every session and project shares the cache. Ask again in another session and the page comes from disk: no network call, no browser. That makes rendered Help pages faster the second time ([runs](https://github.com/drsaavedra/sf-docs-agent/blob/main/docs/benchmarks.md#a-second-session-on-a-warm-cache)).
 
 ### How sf-docs-agent reads each site
 
@@ -91,7 +92,7 @@ Where a site publishes a `.md` copy of its pages, the agent reads that with no b
 | developer.salesforce.com, new docs | **`.md`, no browser** | `llms.txt` and `llms-<product>.txt` |
 | developer.salesforce.com, atlas guides that moved (Apex, Metadata API and more) | **`.md`, no browser** | `llms-<product>.txt` |
 | developer.salesforce.com, Connect REST API atlas guide | Atlas URLs give a 404: the new pages read as **`.md`, no browser** | `llms-connect-rest.txt` |
-| developer.salesforce.com, versioned Apex atlas pages (`atlas.en-us.262.0.*`) | **Headless browser** | links from other docs |
+| developer.salesforce.com, versioned Apex atlas pages (`atlas.en-us.262.0.*`) | **Headless browser** | links from other docs, and `--api` for a release with no `.md` copy |
 | developer.salesforce.com, API reference (`?meta=`) | **Headless browser** | `llms-<product>.txt` |
 | developer.salesforce.com, OpenAPI reference (`/references/`) | **Headless browser** | `llms-<product>.txt` |
 | developer.salesforce.com, component reference | **`.md`**, plus a **headless browser** for the Specification tab | `llms-<product>.txt` |

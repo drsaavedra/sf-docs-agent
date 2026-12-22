@@ -53,6 +53,26 @@ The table of every site, and how the agent reads each one, is in the [README](ht
 - admin.salesforce.com: a topic, tag or author page gives all its post cards. Pages are found through
   `/sitemap_index.xml` and its post sitemaps.
 
+## API versions
+
+`fetch-docs.mjs --org-version [<org alias>]` prints the org's API version. It asks the Salesforce CLI (`sf`) for the
+org's version list, so no access token is printed. With no alias and no org that answers, it prints `sourceApiVersion`
+from the nearest `sfdx-project.json`. The org comes first because a project file often trails it. An alias that does not
+answer is reported, not replaced by the project's version.
+
+`--api 67.0` reads each page at that version. What Salesforce keeps, checked on 22 December 2026:
+
+| Docs | At an older version |
+|---|---|
+| Apex Developer Guide and Apex Reference | 68.0 as `.md`; older releases from the versioned atlas pages, in a browser |
+| Object Reference, Metadata API, Tooling API | 68.0 as `.md`; before that only PDFs, which the agent does not read |
+| Commerce Apex reference, Service Connector API, Metadata Coverage | the versions their index lists |
+| REST API, SOQL and SOSL, and other guides with no version folder | none: the newest docs |
+| Help, architect, admin, Lightning Design System | none: the newest docs |
+
+When there is no copy, the script reads the newest page and says so, and the agent repeats that in its gaps. A page it
+cannot find at that version may be new since then, or may have had another name.
+
 ## Limitations
 
 - On help, admin, SLDS 1, API reference and versioned Apex atlas pages (`atlas.en-us.262.0.*`), the agent finds the
@@ -70,7 +90,7 @@ The table of every site, and how the agent reads each one, is in the [README](ht
   `.md` copy of a page it redirected to). A component reference page can take up to 65 seconds more, to render its
   Specification tab.
 - No Help search. Help's `robots.txt` disallows it. Help's sitemaps list article ids but not titles.
-- It reads the current docs, which don't always name their release.
+- With no API version in the brief it reads the newest docs, which don't always name their release.
 - From a page it found, it follows at most two more links in a row, and only toward a missing part of the answer. An
   answer that sits further away comes back as a gap.
 - `--terms` and `--search` match `_` or `-` between letters or digits as a space, so `delete_components` finds "delete

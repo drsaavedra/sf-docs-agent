@@ -1264,3 +1264,50 @@ test('--terms on an index shows a page once and names its API versions', () => {
   assert.equal(v.match(/^\d+: .*v68\.0/gm)?.length, 15, v); // asked for by version: printed
   assert.doesNotMatch(v, /not shown/);
 });
+
+const DOCS = 'https://developer.salesforce.com/docs/platform', LIMITS = '/docs/platform/apex-dev/references/apex-dev', REST = '/docs/platform/api-rest/guide';
+test('--api reads a page from its version folder, whichever way the page is given', () => {
+  for (const ext of ['.md', '.html']) {
+    const r = fetched({ raw: { [`${LIMITS}/v68.0/apex-gov-limits.md`]: 'old', [`${LIMITS}/apex-gov-limits.md`]: 'new' } }, '--api', '68', `https://developer.salesforce.com${LIMITS}/apex-gov-limits${ext}`);
+    assert.match(readFileSync(join(r.cache, `developer.salesforce.com${LIMITS}/v68.0/apex-gov-limits.md`), 'utf8'), /^Source: \S+\/v68\.0\/apex-gov-limits\.html\nold$/, r.out);
+    assert.match(r.out, /^api 68\.0: \S+ read at that version$/m);
+  }
+});
+
+test('--api reads an Apex page with no version folder from its release on atlas', () => {
+  const at = 'https://developer.salesforce.com/docs/atlas.en-us.262.0.apexcode.meta/apexcode/apex_gov_limits.htm', missing = { status: 404, body: 'x' };
+  const go = (page, given = `${DOCS}/apex-dev/references/apex-dev/apex-gov-limits.md`) => fetched({ raw: { [`${LIMITS}/v67.0/apex-gov-limits.md`]: missing, [`${LIMITS}/apex-gov-limits.md`]: 'new' }, pages: { [at]: page } }, '--api', '67.0', given).out;
+  assert.match(go({ text: 'Summer limits' }), /^api 67\.0: \S+ read at that version \(atlas release 262\.0 is API 67\.0\)$/m);
+  assert.match(go({ text: 'Summer limits' }, 'https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_gov_limits.htm'), /^api 67\.0: \S+ read at that version \(atlas release 262\.0 is API 67\.0\)$/m);
+  // Atlas sends the newest release to the plain page: never reported as the version asked for.
+  assert.match(go({ text: 'x', to: `${DOCS}/apex-dev/references/apex-dev/apex-gov-limits.html` }), /^api 67\.0: NEWEST docs read for \S+ \(its 67\.0 URL redirects there\)$/m);
+  assert.match(go({ text: 'Guide', to: at.replace('apex_gov_limits', 'apex_dev_guide') }), /^api 67\.0: no copy found of \S+; for the newest docs, fetch it without --api$/m);
+});
+
+test('--api says when it read the newest docs instead, and why', () => {
+  const plain = { [`${REST}/q.md`]: 'new' }, u = `${DOCS}/api-rest/guide/q.md`;
+  assert.match(fetched({ raw: { ...plain, [`${REST}/v67.0/q.md`]: { status: 404, body: 'x' } } }, '--api', '67.0', u).out, /^api 67\.0: NEWEST docs read for \S+ \(no copy found at that version\)$/m);
+  // A refused check is not "no copy", and leaves no marker that would say so for a day.
+  const r = fetched({ raw: { ...plain, [`${REST}/v67.0/q.md`]: { status: 403, body: 'Access Denied' } } }, '--api', '67.0', u);
+  assert.match(r.out, /^api 67\.0: NEWEST docs read for \S+ \(could not check, 403\)$/m);
+  assert.equal(existsSync(join(r.cache, `developer.salesforce.com${REST}/v67.0/q.md.missing`)), false);
+  const help = 'https://help.salesforce.com/s/articleView?id=a.htm&type=5';
+  assert.match(fetched({ pages: { [help]: { text: 'Article' } } }, '--api', '67.0', help).out, /^api 67\.0: NEWEST docs read for \S+ \(this site has only the newest docs\)$/m);
+  for (const bad of ['Winter', '67.5']) assert.equal(fetched({}, '--api', bad, u).code, 2);
+});
+
+test('--org-version prints the org\'s version, else the project\'s, and nothing else sf says', { skip: process.platform === 'win32' }, () => {
+  const bin = tempDir('sf-docs-sf-'), project = tempDir('sf-docs-project-'), inner = join(project, 'force-app');
+  mkdirSync(inner);
+  writeFileSync(join(project, 'sfdx-project.json'), '{"sourceApiVersion":"66.0"}');
+  const sf = body => { writeFileSync(join(bin, 'sf'), `#!/bin/sh\n${body}\n`); chmodSync(join(bin, 'sf'), 0o755); };
+  const ask = (cwd, ...a) => { const r = spawnSync(process.execPath, [SCRIPT, '--org-version', ...a], { cwd, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }); return [r.status, r.stdout.trim()]; };
+  sf(`echo '[{"version":"9.0"},{"version":"68.0"},{"version":"67.0"}]'; echo 'token SECRET' >&2`);
+  assert.deepEqual(ask(inner), [0, 'API version 68.0 (org set as default)']);
+  assert.deepEqual(ask(inner, 'my-org'), [0, 'API version 68.0 (org my-org)']);
+  sf(`echo 'Error (NoDefaultEnvError): none' >&2; exit 1`);
+  assert.deepEqual(ask(inner), [0, 'API version 66.0 (sourceApiVersion in sfdx-project.json; no org answered: Error (NoDefaultEnvError): none)']);
+  assert.deepEqual(ask(inner, 'my-org'), [1, 'no API version found: Error (NoDefaultEnvError): none']); // the project may be for another org
+  assert.equal(ask(bin)[0], 1);
+  assert.equal(ask(inner, 'x;ls')[0], 2);
+});

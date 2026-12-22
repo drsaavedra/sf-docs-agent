@@ -3,6 +3,8 @@
 // .md/.txt/.xml URLs, Help sitemaps and the .md twins of new docs, architect and LDS pages are fetched raw; any other
 // URL is rendered and its main content extracted as text.
 // Usage: node fetch-docs.mjs [--out <dir>] [--budget <s>] [--terms a,b] <url | /docs/path.md> ...   (default out: ./cache here)
+//        node fetch-docs.mjs --api 67.0 <url> ...   (reads each page at that API version where the site has it)
+//        node fetch-docs.mjs --org-version [<org alias>]   (prints the org's API version, else the project's)
 //        node fetch-docs.mjs --search a,b [--site <host>]   (ranked matching lines across the cached pages)
 //        node fetch-docs.mjs --quote <cache file>:<line>[,<line>...] ...   (prints Evidence and Sources verbatim)
 import { chromium } from 'playwright-core';
@@ -33,9 +35,34 @@ const fold = text => text.replace(/(?<=[\p{L}\p{N}])[-_]+(?=[\p{L}\p{N}])/gu, m 
 const termsOf = v => plain(v ?? '').split(',').map(s => fold(s.trim().toLowerCase())).filter(Boolean); // the cache holds straight quotes
 const ti = args.indexOf('--terms');
 const terms = ti >= 0 ? termsOf(args.splice(ti, 2)[1]) : [];
+// --org-version [alias]: the caller's API version, for its brief. The CLI's org commands print the access token beside the
+// version, so this asks for the version list and prints one line. A project file often trails its org, so the org is first.
+if (args[0] === '--org-version') {
+  const org = args[1];
+  if (args.length > 2 || (org !== undefined && !/^\w[\w.@+-]*$/.test(org))) { console.error('usage: node fetch-docs.mjs --org-version [<org alias or username>]'); process.exit(2); }
+  // Windows runs sf.cmd only through a shell; the alias is checked above, so nothing in it reaches one.
+  const r = spawnSync('sf', ['api', 'request', 'rest', '/services/data', ...(org ? ['-o', org] : [])], { encoding: 'utf8', timeout: 30000, shell: process.platform === 'win32' });
+  let list = [];
+  try { list = JSON.parse(r.stdout).map(v => Number(v.version)).filter(Number.isFinite); } catch { /* not a version list: the reason is printed below */ }
+  if (list.length) { console.log(`API version ${Math.max(...list).toFixed(1)} (org ${org ?? 'set as default'})`); process.exit(0); }
+  const why = r.error?.code ?? /Error[^\n]*/.exec((r.stderr ?? '').replace(/\x1b\[[\d;]*m/g, ''))?.[0] ?? `sf exit ${r.status}`;
+  // An org named by the caller that does not answer is not replaced by a project that may be for another org.
+  for (let d = process.cwd(); !org; d = dirname(d)) {
+    try {
+      const v = JSON.parse(readFileSync(join(d, 'sfdx-project.json'), 'utf8')).sourceApiVersion;
+      if (v) { console.log(`API version ${v} (sourceApiVersion in sfdx-project.json; no org answered: ${why})`); process.exit(0); }
+      break;
+    } catch (e) { if (e.code !== 'ENOENT') { console.error(`sfdx-project.json not read: ${e.message}`); break; } }
+    if (dirname(d) === d) break;
+  }
+  console.log(`no API version found: ${why}`);
+  process.exit(1);
+}
+// --api 67.0: read each page as that API version has it, where the site has a copy.
+const ai = args.indexOf('--api'), api = ai >= 0 ? /^(\d{2,3})(\.0)?$/.exec(args.splice(ai, 2)[1] ?? '')?.[1] : '';
 // --expanded: set only by expand() on its child run, so an index there is listed, not expanded again.
 const ei = args.indexOf('--expanded'), expanded = ei >= 0 && !!args.splice(ei, 1);
-if (!args.length || !out || Number.isNaN(deadline) || (ti >= 0 && !terms.length)) { console.error('usage: node fetch-docs.mjs [--out dir] [--budget seconds] [--terms a,b] <url | /docs/path.md> ...\n       node fetch-docs.mjs [--out dir] --search a,b [--site <host>]\n       node fetch-docs.mjs [--out dir] --quote <cache file>:<line>[,<line>...] ...'); process.exit(2); }
+if (!args.length || !out || api === undefined || Number.isNaN(deadline) || (ti >= 0 && !terms.length)) { console.error('usage: node fetch-docs.mjs [--out dir] [--budget seconds] [--api 67.0] [--terms a,b] <url | /docs/path.md> ...\n       node fetch-docs.mjs --org-version [<org alias>]\n       node fetch-docs.mjs [--out dir] --search a,b [--site <host>]\n       node fetch-docs.mjs [--out dir] --quote <cache file>:<line>[,<line>...] ...'); process.exit(2); }
 const fileFor = u => join(out, u.host, (u.pathname + u.search.replace(/[^\w.-]+/g, '_')).replace(/\/$/, '/index') + (/\.(md|txt|xml)$/.test(u.pathname) ? '' : '.txt'));
 // Cache window: SF_DOCS_CACHE_HOURS (default 24; 0 means always fetch). An empty value counts as unset.
 const hours = Number(process.env.SF_DOCS_CACHE_HOURS || 24);
@@ -263,7 +290,7 @@ const grep = (file, t) => {
   if (isLlms(rel)) {
     // An llms.txt index is one long list of pages: its matching lines are the answer, not the list.
     // An index can list a page once more per API version (/v67.0/), which would fill the cap: show the plain link, the
-    // current page, and name the versions with one URL. One whose plain link did not match prints, so a term can ask for it.
+    // newest docs, and name the versions with one URL. One whose plain link did not match prints, so a term can ask for it.
     const urls = new Set(all.map(m => linkOf(m.line))), hidden = new Map();
     const own = all.filter(m => {
       const url = linkOf(m.line), v = VERSION.exec(url)?.[1];
@@ -387,6 +414,32 @@ const twinOf = u => {
         : u.host === 'www.lightningdesignsystem.com' && /^\/\w+\/(v\/\d+\/)?p\/./.test(p));
   return has ? new URL(`${u.origin}${p || '/index'}.md`) : null;
 };
+// --api: Salesforce keeps a page's older versions in a folder before its file name (/v67.0/), and Apex ones from before
+// those folders on atlas, by release number (API 67.0 is release 262). Neither: the page as given, and a line says so.
+const versioned = p => VERSION.test(p) || /^\/docs\/atlas\.[^/]*\.\d+\.\d+\./.test(p);
+const atVersion = []; // [URL as given, URL read, why not]
+const pick = async u => {
+  if (/\.(txt|xml)$/.test(u.pathname) || /^\/apex\//.test(u.pathname) || versioned(u.pathname)) return u; // an index, or a version already named
+  const keep = why => { atVersion.push([u, u, why]); return u; }, use = v => { atVersion.push([u, v]); return v; };
+  if (u.host !== 'developer.salesforce.com') return keep('this site has only the newest docs');
+  const release = `.${api * 2 + 128}.0.`, old = /^\/docs\/atlas\.en-us\.(apexcode|apexref)\.meta\//;
+  if (old.test(u.pathname)) return use(new URL(u.href.replace('/atlas.en-us.', `/atlas.en-us${release}`)));
+  const t = u.pathname.endsWith('.md') ? u : twinOf(u);
+  if (!t) return keep('no versions of this kind of page');
+  const v = new URL(t.href.replace(/\/([^/]+)$/, `/v${api}.0/$1`));
+  if (isFresh(v)) return use(v);
+  let why = '';
+  if (!noTwin(v)) {
+    // ponytail: a copy that exists is fetched twice (this check, then the read). HEAD answers 404 for pages GET serves.
+    const r = await fetch(v, { headers: UA, signal: AbortSignal.timeout(15000) }).then(async x => ({ status: x.status, body: await x.text() })).catch(e => ({ status: 0, body: e.cause?.code || e.name }));
+    if (r.status === 200 && !missingTwin(200, r.body)) return use(v);
+    if (missingTwin(r.status, r.body)) markMissing(v); else why = `could not check, ${r.status || r.body}`; // a 403 is not "no such page"
+  }
+  const apex = /^\/docs\/platform\/apex-(dev|ref)\/references\/apex-\1\/(apex-[^/]+)\.md$/.exec(t.pathname);
+  if (!why && apex) { const g = apex[1] === 'dev' ? 'apexcode' : 'apexref'; return use(new URL(`/docs/atlas.en-us${release}${g}.meta/${g}/${apex[2].replaceAll('-', '_')}.htm`, u)); }
+  return keep(why || 'no copy found at that version');
+};
+if (api) for (let i = 0; i < given.length; i += 5) given.splice(i, 5, ...await Promise.all(given.slice(i, i + 5).map(pick)));
 const SPEC = /^::component-specification\{[^}\n]*\}$/m;
 const asked = new Map(); // twin href -> URL as given, rendered instead when the twin is missing
 // foo.html and foo are one page (one twin): fetch it once, and print 'same <arg> as <first arg>' for the others.
@@ -747,6 +800,15 @@ try {
   // Name the line actually printed for the first argument: a twin that fell back prints under the page it rendered.
   const shown = new Map(results.map(r => [r.key, r.p]));
   for (const [g, k] of sameAs) console.log(`same ${g} as ${shown.get(k) ?? shown.get(asked.get(k)?.href) ?? skippedAs.get(k) ?? skippedAs.get(asked.get(k)?.href) ?? k}`);
+  // What each page asked for at a version was read as: an atlas URL can still redirect to the newest page, or be refused.
+  for (const [u, v, why] of atVersion) {
+    const r = results.find(x => x.key === v.href || x.key === twinOf(v)?.href), to = /\[redirected ([^\]\s]+)\]/.exec(r?.note ?? '')?.[1];
+    if (!r) continue; // not fetched: its own line says so
+    if (why) console.log(`api ${api}.0: NEWEST docs read for ${u.href} (${why})`);
+    else if (r.status !== 200 || r.shell || r.within || r.elsewhere || r.offsite) console.log(`api ${api}.0: no copy found of ${u.href}; for the newest docs, fetch it without --api`);
+    else if (to && !versioned(new URL(to).pathname)) console.log(`api ${api}.0: NEWEST docs read for ${u.href} (its ${api}.0 URL redirects there)`);
+    else console.log(`api ${api}.0: ${u.href} read at that version${v.pathname.startsWith('/docs/atlas.') ? ` (atlas release ${api * 2 + 128}.0 is API ${api}.0)` : ''}`);
+  }
   const late = skippedAs.size;
   console.log(`fetched ${urls.length - late}, 200 ${ok}, unique bodies ${seen.size}${refused.length ? `, refused ${refused.length}` : ''}${Object.entries(skippedWhy).map(([why, n]) => `, not fetched ${n} (${why})`).join('')}, out ${slash(out)}`);
   if (!urls.length && refused.length) fail(1); // nothing on a doc site was asked for
