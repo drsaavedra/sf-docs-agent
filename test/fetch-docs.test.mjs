@@ -375,6 +375,20 @@ test('--quote refuses a symlink that leads out of the cache, and reads a cache r
   assert.match(both.err, /^skipped developer\.salesforce\.com\/docs\/a\/b\/c\/page\.md:99: /m);
 });
 
+test('--search skips a symlink that leads out of the cache', { skip: process.platform === 'win32' && 'a file symlink needs extra rights' }, () => {
+  const page = 'developer.salesforce.com/docs/a/b/c/page.md', out = cache({ [page]: '# Page\n\nThe limit is 100.' });
+  const secret = join(tempDir('sf-docs-away-'), 'secret.md'), linked = join(tempDir('sf-docs-link-'), 'cache');
+  writeFileSync(secret, 'The limit is SECRET.');
+  symlinkSync(secret, join(out, 'developer.salesforce.com/docs/link.md'));
+  symlinkSync(out, linked);
+  for (const dir of [out, linked]) { // a cache reached through a link is still searched
+    const r = run(dir, '--search', 'limit');
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /page\.md:4: The limit is 100\./);
+    assert.doesNotMatch(r.out, /SECRET/);
+  }
+});
+
 test('--quote with no :line, or a line part it cannot read, names the form, not a chopped file name', () => {
   const out = cache({ 'developer.salesforce.com/docs/a/b/c/page.md': '# Page\n\nThe limit is 100.' });
   const f = 'developer.salesforce.com/docs/a/b/c/page.md';

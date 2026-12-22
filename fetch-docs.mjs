@@ -309,6 +309,12 @@ const grep = (file, t) => {
     .flatMap(x => x[1]).concat(more(rest, top));
 };
 
+// A cache file by real path, so no symlink leads out: its real path, and its path inside the cache or null when outside.
+const located = f => {
+  const real = realpathSync(f), inside = relative(realpathSync(out), real);
+  return { real, inside: inside.startsWith('..') || isAbsolute(inside) ? null : inside };
+};
+
 // --quote: the agent picks line numbers, the script copies the lines, so quotes are verbatim by construction.
 if (args[0] === '--quote') {
   const files = new Map(), ev = []; // real path -> its [n] and the page's URL
@@ -317,10 +323,10 @@ if (args[0] === '--quote') {
     if (!m) { console.error(`not <cache file>:<line>[,<line>...]: ${spec}`); continue; }
     const typed = isAbsolute(m[1]) ? m[1] : join(out, m[1]);
     let file, inside, lines = [], why = 'no Source: line';
-    // Only cached official pages: inside the cache dir by real path, so no symlink leads out, and starting with their Source: line.
+    // Only cached official pages: inside the cache dir and starting with their Source: line.
     try {
-      inside = relative(realpathSync(out), file = realpathSync(typed));
-      if (!inside.startsWith('..') && !isAbsolute(inside)) lines = readFileSync(file, 'utf8').split('\n');
+      ({ real: file, inside } = located(typed));
+      if (inside !== null) lines = readFileSync(file, 'utf8').split('\n');
       else why = 'outside the cache';
     } catch (e) { why = e.message; }
     if (!lines[0]?.startsWith('Source: ')) { console.error(`not a cached page: ${slash(typed)} (${why})`); continue; }
@@ -359,8 +365,11 @@ if (args[0] === '--search') {
     if (/\.(links\.txt|missing|tmp|fallback)$/.test(rel) || !statSync(f, { throwIfNoEntry: false })?.isFile()) continue;
     if (isLlms(rel) || indexKind(rel)) continue; // indexes: --terms on the index searches what it lists
     // At most PER_FILE lines a file, so ties across files cannot all come from the one that sorts first.
-    try { const ms = matches(rel, readFileSync(f, 'utf8'), t); total += ms.length; all.push(...rank(ms, PER_FILE)); }
-    catch (e) { if (e.code !== 'ENOENT') throw e; }
+    try {
+      const { real, inside } = located(f);
+      if (inside === null) continue;
+      const ms = matches(rel, readFileSync(real, 'utf8'), t); total += ms.length; all.push(...rank(ms, PER_FILE));
+    } catch (e) { if (e.code !== 'ENOENT') throw e; }
   }
   const top = rank(all), rest = total - top.length;
   console.log([...top.map(m => `${m.name}:${show(m)}`), ...(rest ? [`(${rest} more lower-ranked lines: add a term or --site to narrow)`] : [])].join('\n') || `no match in ${site || 'the cache'}`);
