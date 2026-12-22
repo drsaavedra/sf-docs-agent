@@ -350,9 +350,12 @@ test('--quote refuses a symlink that leads out of the cache, and reads a cache r
   writeFileSync(secret, 'Source: https://developer.salesforce.com/x\nSECRET');
   symlinkSync(away, join(out, 'dir'), 'junction');
   symlinkSync(out, linked, 'junction');
-  assert.match(run(out, '--quote', 'gone.md:2').err, /^not a cached page: .*gone\.md \(ENOENT\)$/m);
+  assert.match(run(out, '--quote', 'gone.md:2').err, /^not a cached page: .*gone\.md \(ENOENT: .*gone\.md'\)$/m);
+  assert.match(run(join(away, 'none'), '--quote', `${secret}:2`).err, /\(ENOENT: .*none'\)$/m); // names the missing cache, not the page
+  writeFileSync(join(out, 'bare.md'), 'no source');
+  assert.match(run(out, '--quote', 'bare.md:1').err, /^not a cached page: .*bare\.md \(no Source: line\)$/m);
   const led = run(out, '--quote', 'dir/secret.md:2');
-  assert.match(led.err, /^not a cached page: /m);
+  assert.match(led.err, /^not a cached page: .*secret\.md \(outside the cache\)$/m);
   assert.doesNotMatch(led.out, /SECRET/);
   assert.equal(led.code, 1);
   // The cache named by its link and the page by its real path, then the other way round.

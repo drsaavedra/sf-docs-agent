@@ -315,14 +315,15 @@ if (args[0] === '--quote') {
   for (const spec of args.slice(1)) {
     const m = spec.match(/^(.+):(\d+(?:,\d+)*)$/); // greedy: a Windows C:\... colon stays in the path
     if (!m) { console.error(`not <cache file>:<line>[,<line>...]: ${spec}`); continue; }
-    let file = isAbsolute(m[1]) ? m[1] : join(out, m[1]), inside, lines = [], why = '';
+    const typed = isAbsolute(m[1]) ? m[1] : join(out, m[1]);
+    let file, inside, lines = [], why = 'no Source: line';
     // Only cached official pages: inside the cache dir by real path, so no symlink leads out, and starting with their Source: line.
     try {
-      const real = realpathSync(file);
-      inside = relative(realpathSync(out), real);
-      if (!inside.startsWith('..') && !isAbsolute(inside)) lines = readFileSync(file = real, 'utf8').split('\n');
-    } catch (e) { why = ` (${e.code ?? e.message})`; }
-    if (!lines[0]?.startsWith('Source: ')) { console.error(`not a cached page: ${slash(file)}${why}`); continue; }
+      inside = relative(realpathSync(out), file = realpathSync(typed));
+      if (!inside.startsWith('..') && !isAbsolute(inside)) lines = readFileSync(file, 'utf8').split('\n');
+      else why = 'outside the cache';
+    } catch (e) { why = e.message; }
+    if (!lines[0]?.startsWith('Source: ')) { console.error(`not a cached page: ${slash(typed)} (${why})`); continue; }
     if (!files.has(file)) files.set(file, lines[0].slice(8).trim());
     for (const n of m[2].split(',').map(Number)) {
       const text = (lines[n - 1] || '').trim();
