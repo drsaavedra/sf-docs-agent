@@ -67,6 +67,7 @@ const denied = [
   ['||', `grep -e x ${A} || grep -e y ${A}`],
   ['background &', `${FD} x.md &`],
   ['--out', `${FD} --out /tmp/c x.md`],
+  ['--org-version, which asks an org', `${FD} --org-version prod`],
   ['another script', `node "${PROJECT}/evil.mjs"`],
   ['node -e', `node -e 'require("fs").rmSync("x")'`],
   ['node with no script (a crash is a deny)', 'node'],

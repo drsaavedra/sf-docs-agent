@@ -168,6 +168,7 @@ for (const words of commands) {
   if (cmd === 'node') {
     if (!isAbsolute(rest[0]) || real(rest[0]) !== SCRIPT) deny(`node runs only fetch-docs.mjs, not ${rest[0]}`);
     if (rest.some(a => a === '--out' || a.startsWith('--out='))) deny('--out moves the cache');
+    if (rest.some(a => a.startsWith('--org-version'))) deny('--org-version asks an org: that is the caller\'s step');
     continue;
   }
   if (cmd !== 'grep') deny(`${cmd} is not allowed`);
