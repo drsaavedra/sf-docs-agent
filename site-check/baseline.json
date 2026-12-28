@@ -132,7 +132,7 @@
   },
   "https://developer.salesforce.com/docs/llms-platform-obj-meta-tool.txt": {
     "status": 200,
-    "chars": 468567,
+    "chars": 470973,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -146,7 +146,7 @@
   },
   "https://developer.salesforce.com/docs/llms-platform-apex.txt": {
     "status": 200,
-    "chars": 452537,
+    "chars": 454739,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -220,7 +220,7 @@
   },
   "https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_gov_limits.htm": {
     "status": 200,
-    "chars": 27968,
+    "chars": 27786,
     "kinds": "twin redirected",
     "saved": true,
     "to": "https://developer.salesforce.com/docs/platform/apex-dev/references/apex-dev/apex-gov-limits.html"
@@ -274,7 +274,7 @@
   },
   "https://developer.salesforce.com/docs/apis": {
     "status": 200,
-    "chars": 412,
+    "chars": 55,
     "kinds": "body",
     "saved": false
   },
@@ -283,14 +283,14 @@
     "chars": 7566,
     "kinds": ".slds-text-longform",
     "saved": true,
-    "links": 1419
+    "links": 1424
   },
   "https://help.salesforce.com/s/articleView?id=001096524&type=1": {
     "status": 200,
     "chars": 2876,
     "kinds": "div.container:has(.article-content)",
     "saved": true,
-    "links": 10
+    "links": 8
   },
   "https://help.salesforce.com/s/articleView?id=sf.ev_relay_intro.htm&type=5": {
     "status": 200,
@@ -298,11 +298,11 @@
     "kinds": ".slds-text-longform redirected",
     "saved": true,
     "to": "https://help.salesforce.com/s/articleView?id=platform.ev_relay_intro.htm&type=5",
-    "links": 1147
+    "links": 1145
   },
   "https://help.salesforce.com/s/articleView?id=platform.no_such_article_xyz.htm&type=5": {
     "status": 200,
-    "chars": 1243,
+    "chars": 865,
     "kinds": "body",
     "saved": false
   },
@@ -346,7 +346,7 @@
   },
   "https://developer.salesforce.com/docs/platform/user-interface/references/user-interface": {
     "status": 200,
-    "chars": 187184,
+    "chars": 187289,
     "kinds": "main",
     "saved": true
   },
@@ -365,7 +365,7 @@
   },
   "https://developer.salesforce.com/docs/llms-agentforce-conversation-client.txt": {
     "status": 200,
-    "chars": 2029,
+    "chars": 2280,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -374,7 +374,7 @@
   },
   "https://developer.salesforce.com/docs/llms-agentforce-coworker.txt": {
     "status": 200,
-    "chars": 9064,
+    "chars": 9199,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -427,7 +427,7 @@
   },
   "https://developer.salesforce.com/docs/llms-api-catalog.txt": {
     "status": 200,
-    "chars": 878,
+    "chars": 1311,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -515,7 +515,7 @@
   },
   "https://developer.salesforce.com/docs/llms-data-cloud.txt": {
     "status": 200,
-    "chars": 640270,
+    "chars": 640535,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -556,7 +556,7 @@
   },
   "https://developer.salesforce.com/docs/llms-diagrams.txt": {
     "status": 200,
-    "chars": 34800,
+    "chars": 35389,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -593,7 +593,7 @@
   },
   "https://developer.salesforce.com/docs/llms-genai.txt": {
     "status": 200,
-    "chars": 49211,
+    "chars": 49342,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -605,7 +605,7 @@
   },
   "https://developer.salesforce.com/docs/llms-graphql-api.txt": {
     "status": 200,
-    "chars": 8857,
+    "chars": 8990,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -624,7 +624,7 @@
   },
   "https://developer.salesforce.com/docs/llms-hosted-mcp-servers.txt": {
     "status": 200,
-    "chars": 8722,
+    "chars": 8951,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -656,7 +656,7 @@
   },
   "https://developer.salesforce.com/docs/llms-industries-health.txt": {
     "status": 200,
-    "chars": 283964,
+    "chars": 289087,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -694,7 +694,7 @@
   },
   "https://developer.salesforce.com/docs/llms-industries.txt": {
     "status": 200,
-    "chars": 571902,
+    "chars": 575825,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -771,7 +771,7 @@
   },
   "https://developer.salesforce.com/docs/llms-marketing-cloud.txt": {
     "status": 200,
-    "chars": 311830,
+    "chars": 312846,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -853,7 +853,7 @@
   },
   "https://developer.salesforce.com/docs/llms-platform-pkg-exchange.txt": {
     "status": 200,
-    "chars": 107373,
+    "chars": 107744,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -865,7 +865,7 @@
   },
   "https://developer.salesforce.com/docs/llms-revenue-cloud.txt": {
     "status": 200,
-    "chars": 277810,
+    "chars": 282372,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -931,11 +931,12 @@
   },
   "https://developer.salesforce.com/docs/llms-service-cloud.txt": {
     "status": 200,
-    "chars": 381542,
+    "chars": 381703,
     "kinds": "",
     "saved": true,
     "guides": [
       "/docs/service/agentforce-it-service/guide",
+      "/docs/service/agentforce-it-service/references",
       "/docs/service/api-console/guide",
       "/docs/service/api-cti/guide",
       "/docs/service/chat-dev-guide/guide",
