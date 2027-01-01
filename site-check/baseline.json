@@ -1,7 +1,7 @@
 {
   "https://developer.salesforce.com/docs/llms.txt": {
     "status": 200,
-    "chars": 17336,
+    "chars": 17360,
     "kinds": "",
     "saved": true,
     "indexes": [
@@ -132,7 +132,7 @@
   },
   "https://developer.salesforce.com/docs/llms-platform-obj-meta-tool.txt": {
     "status": 200,
-    "chars": 470973,
+    "chars": 471469,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -302,7 +302,7 @@
   },
   "https://help.salesforce.com/s/articleView?id=platform.no_such_article_xyz.htm&type=5": {
     "status": 200,
-    "chars": 865,
+    "chars": 880,
     "kinds": "body",
     "saved": false
   },
@@ -473,7 +473,7 @@
   },
   "https://developer.salesforce.com/docs/llms-commerce-cloud.txt": {
     "status": 200,
-    "chars": 760667,
+    "chars": 761715,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -614,7 +614,7 @@
   },
   "https://developer.salesforce.com/docs/llms-headless-experience-layer.txt": {
     "status": 200,
-    "chars": 6990,
+    "chars": 7559,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -694,7 +694,7 @@
   },
   "https://developer.salesforce.com/docs/llms-industries.txt": {
     "status": 200,
-    "chars": 575825,
+    "chars": 577423,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -771,7 +771,7 @@
   },
   "https://developer.salesforce.com/docs/llms-marketing-cloud.txt": {
     "status": 200,
-    "chars": 312846,
+    "chars": 319518,
     "kinds": "",
     "saved": true,
     "guides": [
@@ -784,6 +784,8 @@
       "/docs/marketing/marketing-cloud-einstein/guide",
       "/docs/marketing/marketing-cloud-growth/guide",
       "/docs/marketing/marketing-cloud-growth/references",
+      "/docs/marketing/marketing-cloud-ssjs/guide",
+      "/docs/marketing/marketing-cloud-ssjs/references",
       "/docs/marketing/marketing-cloud/guide",
       "/docs/marketing/marketing-cloud/references",
       "/docs/marketing/mcae-mcp/guide",
@@ -865,7 +867,7 @@
   },
   "https://developer.salesforce.com/docs/llms-revenue-cloud.txt": {
     "status": 200,
-    "chars": 282372,
+    "chars": 282844,
     "kinds": "",
     "saved": true,
     "guides": [
